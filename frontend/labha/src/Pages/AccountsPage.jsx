@@ -1,0 +1,13 @@
+import { useState } from "react";
+import { Plus, Landmark, Wallet, Banknote, ArrowLeftRight } from "lucide-react";
+import PageTitle from "../components/common/PageTitle";
+import StatCard from "../components/common/StatCard";
+import SectionCard from "../components/common/SectionCard";
+import { useFinance } from "../context/FinanceContext";
+
+export default function AccountsPage() {
+  const { accounts,setAccounts }=useFinance(); const [show,setShow]=useState(false); const [name,setName]=useState("");
+  const total=accounts.reduce((sum,a)=>sum+a.balance,0);
+  function add(e){e.preventDefault();if(name.trim()){setAccounts([...accounts,{id:Date.now(),name,type:"Bank account",balance:0,icon:"bank"}]);setName("");setShow(false);}}
+  return <div className="fade-in"><PageTitle title="Accounts" subtitle="All your balances, organized in one place." action={<button onClick={()=>setShow(!show)} className="btn-primary"><Plus size={15}/> Add Account</button>}/><div className="grid gap-3 sm:grid-cols-3"><StatCard dark label="Total Available Balance" value={`₹${total.toLocaleString("en-IN")}`} note={`Across ${accounts.length} accounts`}/><StatCard label="Total Bank Balance" value="₹2,10,900" note="HDFC & ICICI"/><StatCard label="UPI, Wallets & Cash" value="₹34,780" note="Digital and physical"/></div>{show&&<form onSubmit={add} className="surface mt-4 flex flex-col gap-2 p-4 sm:flex-row"><input className="field flex-1" placeholder="Account name" value={name} onChange={e=>setName(e.target.value)}/><button className="btn-primary">Save Account</button></form>}<div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{accounts.map(a=><article key={a.id} className="surface p-5"><div className="flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center bg-[#E8EEFC] text-[#1E3A8A]">{a.icon==="wallet"?<Wallet size={19}/>:a.icon==="cash"?<Banknote size={19}/>:<Landmark size={19}/>}</span><span className="text-[11px] text-[#5A606E]">{a.type}</span></div><h3 className="mt-5 text-sm font-semibold">{a.name}</h3><p className="tabular mt-2 text-2xl font-semibold">₹{a.balance.toLocaleString("en-IN")}</p><div className="mt-5 flex gap-2 border-t border-[#DFE2E8] pt-3"><button className="btn-secondary flex-1 text-xs"><ArrowLeftRight size={13}/> Transfer</button><button className="btn-secondary flex-1 text-xs">View Details</button></div></article>)}</div><div className="mt-5"><SectionCard title="Account Overview"><p className="text-sm text-[#5A606E]">Your total available balance is distributed across bank accounts, digital wallets, UPI and physical cash.</p></SectionCard></div></div>;
+}

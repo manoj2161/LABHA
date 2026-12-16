@@ -1,15 +1,11 @@
-import logoImage from "../../assets/logo.png";
+import { Link } from 'react-router-dom'
+import logo from '../../assets/logo.png'
 
-function Logo() {
+// The one place the LABHA logo is used. Change `className` to resize it.
+export default function Logo({ className = 'h-9', to = '/' }) {
   return (
-    <div className="flex items-center">
-      <img
-        src={logoImage}
-        alt="LABHA Logo"
-        className="h-10 w-auto object-contain"
-      />
-    </div>
-  );
+    <Link to={to} aria-label="LABHA home">
+      <img src={logo} alt="LABHA" className={`${className} w-auto`} />
+    </Link>
+  )
 }
-
-export default Logo;
