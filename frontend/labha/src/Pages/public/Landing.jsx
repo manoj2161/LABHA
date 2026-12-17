@@ -483,14 +483,14 @@ export default function Landing() {
           {/* Desktop buttons */}
           <div className="hidden md:flex items-center gap-2">
             <Link
-              to="/auth?mode=login"
+              to="/login"
               className="px-4 py-2 rounded-md text-sm font-semibold text-white hover:bg-white/10 transition-colors"
             >
               Login
             </Link>
 
             <Link
-              to="/auth?mode=register"
+              to="/register"
               className="px-4 py-2 rounded-md bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172554] transition-colors"
             >
               Get Started
@@ -530,7 +530,7 @@ export default function Landing() {
 
             <div className="border-t border-white/15 pt-3 flex gap-3">
               <Link
-                to="/auth?mode=login"
+                to="/login"
                 onClick={closeMenu}
                 className="text-sm font-semibold py-2"
               >
@@ -538,7 +538,7 @@ export default function Landing() {
               </Link>
 
               <Link
-                to="/auth?mode=register"
+                to="/register"
                 onClick={closeMenu}
                 className="text-sm font-semibold px-4 py-2 bg-[#1E3A8A] rounded-md"
               >
@@ -577,7 +577,7 @@ export default function Landing() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  to="/auth?mode=register"
+                  to="/register"
                   className="px-5 py-3 rounded-md bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172554] hover:-translate-y-0.5 transition-all duration-200"
                 >
                   Get Started – It's Free
@@ -788,7 +788,7 @@ export default function Landing() {
               </p>
 
               <Link
-                to="/auth?mode=register"
+                to="/register"
                 className="px-6 py-3 rounded-md bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172554] hover:-translate-y-0.5 transition-all duration-200"
               >
                 Get Started for Free
@@ -839,14 +839,11 @@ export default function Landing() {
                 </h3>
 
                 <div className="flex flex-col gap-2 text-sm text-[#5A606E]">
-                  <Link to="/auth?mode=login" className="hover:text-[#1E3A8A]">
+                  <Link to="/login" className="hover:text-[#1E3A8A]">
                     Login
                   </Link>
 
-                  <Link
-                    to="/auth?mode=register"
-                    className="hover:text-[#1E3A8A]"
-                  >
+                  <Link to="/register" className="hover:text-[#1E3A8A]">
                     Get Started
                   </Link>
                 </div>

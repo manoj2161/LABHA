@@ -142,3 +142,34 @@ body::-webkit-scrollbar {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+/* LABHA Authentication Styles */
+
+@layer components {
+  .surface {
+    @apply rounded-xl border border-line bg-card shadow-sm;
+  }
+
+  .display-font {
+    @apply font-display text-ink;
+  }
+
+  .label {
+    @apply mb-2 text-sm font-medium text-ink;
+  }
+
+  .field {
+    @apply mt-2 w-full rounded-lg border border-line bg-white px-4 py-3 text-sm text-ink outline-none transition;
+  }
+
+  .field:focus {
+    @apply border-primary ring-2 ring-primary/10;
+  }
+
+  .field::placeholder {
+    @apply text-muted;
+  }
+
+  .btn-primary {
+    @apply rounded-lg bg-primary font-semibold text-white transition hover:bg-primary/90;
+  }
+}

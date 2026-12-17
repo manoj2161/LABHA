@@ -1,4 +1,15 @@
+import mongoose from "mongoose";
 import Category from "../models/Category.js";
+
+// Validate MongoDB ID
+const isValidId = (id) => {
+  return mongoose.Types.ObjectId.isValid(id);
+};
+
+// Validate category name
+const isValidName = (name) => {
+  return typeof name === "string" && name.trim().length >= 2;
+};
 
 // Create a category or subcategory
 export const createCategory = async (req, res) => {
@@ -13,6 +24,14 @@ export const createCategory = async (req, res) => {
       });
     }
 
+    // Validate category name
+    if (!isValidName(name)) {
+      return res.status(400).json({
+        success: false,
+        message: "Category name must contain at least 2 characters",
+      });
+    }
+
     // Validate category type
     if (!["expense", "income"].includes(type)) {
       return res.status(400).json({
@@ -21,8 +40,15 @@ export const createCategory = async (req, res) => {
       });
     }
 
-    // If parent is provided, this is a subcategory
+    // Validate parent ID if creating a subcategory
     if (parent) {
+      if (!isValidId(parent)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid parent category ID",
+        });
+      }
+
       const parentCategory = await Category.findOne({
         _id: parent,
         user: req.user._id,
@@ -36,6 +62,7 @@ export const createCategory = async (req, res) => {
         });
       }
 
+      // Prevent nested subcategories
       if (parentCategory.parent) {
         return res.status(400).json({
           success: false,
@@ -43,6 +70,7 @@ export const createCategory = async (req, res) => {
         });
       }
 
+      // Subcategory type must match parent type
       if (parentCategory.type !== type) {
         return res.status(400).json({
           success: false,
@@ -51,6 +79,7 @@ export const createCategory = async (req, res) => {
       }
     }
 
+    // Create category
     const category = await Category.create({
       user: req.user._id,
       name: name.trim(),
@@ -58,7 +87,7 @@ export const createCategory = async (req, res) => {
       parent: parent || null,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: parent
         ? "Subcategory created successfully"
@@ -68,17 +97,14 @@ export const createCategory = async (req, res) => {
   } catch (error) {
     console.error("Create category error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while creating category",
     });
   }
 };
 
-
-
-
- // Get all categories with their subcategories
+// Get all categories with their subcategories
 export const getCategories = async (req, res) => {
   try {
     const { type } = req.query;
@@ -101,12 +127,12 @@ export const getCategories = async (req, res) => {
       filter.type = type;
     }
 
-    const categories = await Category.find(filter)
-      .sort({ name: 1 })
-      .lean();
+    // Fetch main categories
+    const categories = await Category.find(filter).sort({ name: 1 }).lean();
 
     const categoryIds = categories.map((category) => category._id);
 
+    // Fetch their active subcategories
     const subcategories = await Category.find({
       user: req.user._id,
       isActive: true,
@@ -115,15 +141,16 @@ export const getCategories = async (req, res) => {
       .sort({ name: 1 })
       .lean();
 
+    // Attach subcategories to their parent categories
     const categoriesWithSubcategories = categories.map((category) => ({
       ...category,
       subcategories: subcategories.filter(
         (subcategory) =>
-          subcategory.parent.toString() === category._id.toString()
+          subcategory.parent.toString() === category._id.toString(),
       ),
     }));
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: categories.length,
       categories: categoriesWithSubcategories,
@@ -131,28 +158,35 @@ export const getCategories = async (req, res) => {
   } catch (error) {
     console.error("Get categories error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while fetching categories",
     });
   }
 };
 
-
-
-
- // Update category
+// Update category name
 export const updateCategory = async (req, res) => {
   try {
     const { name } = req.body;
 
-    if (!name || !name.trim()) {
+    // Validate category name
+    if (!isValidName(name)) {
       return res.status(400).json({
         success: false,
-        message: "Category name is required",
+        message: "Category name must contain at least 2 characters",
       });
     }
 
+    // Validate category ID
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    // Find category belonging to the logged-in user
     const category = await Category.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -170,7 +204,7 @@ export const updateCategory = async (req, res) => {
 
     await category.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Category updated successfully",
       category,
@@ -178,20 +212,25 @@ export const updateCategory = async (req, res) => {
   } catch (error) {
     console.error("Update category error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while updating category",
     });
   }
 };
 
-
-
-
-
- // Delete category (soft delete)
+// Delete category (soft delete)
 export const deleteCategory = async (req, res) => {
   try {
+    // Validate category ID
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    // Find category belonging to the logged-in user
     const category = await Category.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -205,7 +244,7 @@ export const deleteCategory = async (req, res) => {
       });
     }
 
-    // Deactivate the category
+    // Deactivate category
     category.isActive = false;
     await category.save();
 
@@ -217,18 +256,20 @@ export const deleteCategory = async (req, res) => {
         isActive: true,
       },
       {
-        isActive: false,
-      }
+        $set: {
+          isActive: false,
+        },
+      },
     );
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Category deleted successfully",
     });
   } catch (error) {
     console.error("Delete category error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while deleting category",
     });

@@ -1,155 +1,33 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowDownRight,
   ArrowUpRight,
   Banknote,
-  Car,
   CreditCard,
   PiggyBank,
   Plus,
-  ShoppingBag,
-  Utensils,
   Wallet,
-  Zap,
 } from "lucide-react";
 
+import api from "../../api/axios";
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
-// Demo dashboard data
-const summary = [
-  {
-    title: "Total Income",
-    amount: "₹45,000",
-    change: "+12.5%",
-    description: "Compared to last month",
-    icon: ArrowDownRight,
-    positive: true,
-  },
-  {
-    title: "Total Expenses",
-    amount: "₹18,450",
-    change: "+8.2%",
-    description: "Compared to last month",
-    icon: ArrowUpRight,
-    positive: false,
-  },
-  {
-    title: "Total Savings",
-    amount: "₹26,550",
-    change: "+15.3%",
-    description: "Compared to last month",
-    icon: PiggyBank,
-    positive: true,
-  },
-  {
-    title: "Available Balance",
-    amount: "₹32,450",
-    change: "Across all accounts",
-    description: "Bank, cash and wallets",
-    icon: Wallet,
-    positive: true,
-  },
-];
+const formatMoney = (amount) => {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(amount || 0);
+};
 
-const accounts = [
-  {
-    name: "HDFC Bank",
-    type: "Savings Account",
-    balance: "₹18,500",
-    icon: LandmarkIcon,
-  },
-  {
-    name: "Physical Cash",
-    type: "Cash in hand",
-    balance: "₹4,200",
-    icon: Banknote,
-  },
-  {
-    name: "Digital Wallet",
-    type: "UPI / Wallet",
-    balance: "₹9,750",
-    icon: Wallet,
-  },
-];
-
-const transactions = [
-  {
-    title: "Grocery Shopping",
-    category: "Food & Groceries",
-    date: "Today, 10:30 AM",
-    amount: "-₹1,250",
-    icon: ShoppingBag,
-    color: "bg-orange-100 text-orange-600",
-  },
-  {
-    title: "Monthly Salary",
-    category: "Income",
-    date: "Today, 09:00 AM",
-    amount: "+₹35,000",
-    icon: Banknote,
-    color: "bg-green-100 text-green-600",
-  },
-  {
-    title: "Electricity Bill",
-    category: "Utilities",
-    date: "Yesterday",
-    amount: "-₹1,800",
-    icon: Zap,
-    color: "bg-yellow-100 text-yellow-600",
-  },
-  {
-    title: "Restaurant",
-    category: "Food & Dining",
-    date: "Yesterday",
-    amount: "-₹650",
-    icon: Utensils,
-    color: "bg-pink-100 text-pink-600",
-  },
-  {
-    title: "Cab Booking",
-    category: "Transportation",
-    date: "14 Dec 2026",
-    amount: "-₹350",
-    icon: Car,
-    color: "bg-blue-100 text-blue-600",
-  },
-];
-
-const budgets = [
-  {
-    name: "Food & Dining",
-    spent: 6500,
-    limit: 10000,
-    color: "bg-blue-500",
-  },
-  {
-    name: "Transportation",
-    spent: 2800,
-    limit: 5000,
-    color: "bg-purple-500",
-  },
-  {
-    name: "Shopping",
-    spent: 4200,
-    limit: 6000,
-    color: "bg-orange-500",
-  },
-  {
-    name: "Entertainment",
-    spent: 1500,
-    limit: 4000,
-    color: "bg-pink-500",
-  },
-];
-
-const weeklySpending = [
-  { day: "Mon", income: 40, expense: 25 },
-  { day: "Tue", income: 65, expense: 35 },
-  { day: "Wed", income: 50, expense: 45 },
-  { day: "Thu", income: 80, expense: 30 },
-  { day: "Fri", income: 60, expense: 50 },
-  { day: "Sat", income: 90, expense: 40 },
-  { day: "Sun", income: 70, expense: 25 },
-];
+const formatDate = (date) => {
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
 
 // Reusable section heading
 function SectionHeading({ title, subtitle, action }) {
@@ -183,29 +61,22 @@ function SummaryCard({ item }) {
       </div>
 
       <h3 className="text-2xl font-semibold text-on-surface mt-4">
-        {item.amount}
+        {formatMoney(item.amount)}
       </h3>
 
-      <div className="flex items-center gap-2 mt-2">
-        <span
-          className={`text-xs font-medium ${
-            item.positive ? "text-green-600" : "text-red-500"
-          }`}
-        >
-          {item.change}
-        </span>
-
-        <span className="text-xs text-on-surface-variant">
-          {item.description}
-        </span>
-      </div>
+      <p className="text-xs text-on-surface-variant mt-2">{item.description}</p>
     </div>
   );
 }
 
-// Balance account card
+// Account balance card
 function AccountCard({ account }) {
-  const Icon = account.icon;
+  const Icon =
+    account.type === "cash"
+      ? Banknote
+      : account.type === "bank"
+        ? CreditCard
+        : Wallet;
 
   return (
     <div className="flex items-center justify-between gap-3 py-4 border-b border-outline-variant last:border-0 hover:bg-surface-container-low transition-colors duration-200 px-2 rounded-lg">
@@ -217,160 +88,180 @@ function AccountCard({ account }) {
         <div>
           <p className="text-sm font-medium text-on-surface">{account.name}</p>
 
-          <p className="text-xs text-on-surface-variant mt-1">{account.type}</p>
+          <p className="text-xs text-on-surface-variant mt-1 capitalize">
+            {account.type}
+          </p>
         </div>
       </div>
 
-      <p className="text-sm font-semibold text-on-surface">{account.balance}</p>
+      <p className="text-sm font-semibold text-on-surface">
+        {formatMoney(account.currentBalance)}
+      </p>
     </div>
   );
 }
 
 // Recent transaction row
 function TransactionRow({ transaction }) {
-  const Icon = transaction.icon;
+  const isIncome = transaction.type === "income";
+  const isTransfer = transaction.type === "transfer";
+
+  const Icon = isIncome ? ArrowDownRight : ArrowUpRight;
+
+  const title =
+    transaction.description ||
+    transaction.category?.name ||
+    (isTransfer ? "Account Transfer" : "Transaction");
+
+  const category = isTransfer
+    ? "Transfer"
+    : transaction.subcategory?.name ||
+      transaction.category?.name ||
+      transaction.type;
 
   return (
     <div className="flex items-center justify-between gap-3 py-4 border-b border-outline-variant last:border-0 hover:bg-surface-container-low transition-colors duration-200 px-2 rounded-lg">
       <div className="flex items-center gap-3 min-w-0">
-        <div
-          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${transaction.color}`}
-        >
+        <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-primary-container text-primary">
           <Icon size={19} />
         </div>
 
         <div className="min-w-0">
           <p className="text-sm font-medium text-on-surface truncate">
-            {transaction.title}
+            {title}
           </p>
 
           <p className="text-xs text-on-surface-variant mt-1">
-            {transaction.category} · {transaction.date}
+            {category} · {formatDate(transaction.date)}
           </p>
         </div>
       </div>
 
       <p
         className={`text-sm font-semibold whitespace-nowrap ${
-          transaction.amount.startsWith("+")
-            ? "text-green-600"
-            : "text-on-surface"
+          isIncome ? "text-green-600" : "text-on-surface"
         }`}
       >
-        {transaction.amount}
+        {isIncome ? "+" : isTransfer ? "" : "-"}
+        {formatMoney(transaction.amount)}
       </p>
     </div>
   );
 }
 
-// Weekly cash flow chart
+// Cash flow placeholder until the backend provides chart data
 function CashFlowChart() {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-sm transition-shadow duration-300">
       <SectionHeading
         title="Cash Flow"
-        subtitle="Your income and expenses this week"
-        action={
-          <button className="text-sm text-primary font-medium hover:underline">
-            This week
-          </button>
-        }
+        subtitle="Your income and expenses over time"
       />
 
-      <div className="flex items-end justify-between gap-3 h-48 mt-6">
-        {weeklySpending.map((item, index) => (
-          <div
-            key={item.day}
-            className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
-          >
-            <div className="flex items-end justify-center gap-1 h-full w-full">
-              <div
-                className="w-3 sm:w-5 rounded-t-md bg-primary"
-                style={{ height: `${item.income}%` }}
-              />
-
-              <div
-                className="w-3 sm:w-5 rounded-t-md bg-blue-200"
-                style={{ height: `${item.expense}%` }}
-              />
-            </div>
-
-            <span className="text-xs text-on-surface-variant">{item.day}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-center justify-center gap-5 mt-5">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-primary" />
-          <span className="text-xs text-on-surface-variant">Income</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-blue-200" />
-          <span className="text-xs text-on-surface-variant">Expenses</span>
-        </div>
+      <div className="h-48 flex items-center justify-center text-sm text-on-surface-variant text-center">
+        Cash flow chart will appear when period-based data is available.
       </div>
     </div>
   );
 }
 
-// Budget overview
+// Budget overview placeholder until budget data is connected
 function BudgetOverview() {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-sm transition-shadow duration-300">
-      <SectionHeading
-        title="Budget Overview"
-        subtitle="Your monthly spending limits"
-        action={
-          <button className="text-sm text-primary font-medium hover:underline">
-            View all
-          </button>
-        }
-      />
+      <SectionHeading title="Budget Overview" subtitle="Your spending limits" />
 
-      <div className="space-y-5">
-        {budgets.map((budget, index) => {
-          const percentage = (budget.spent / budget.limit) * 100;
-
-          return (
-            <div key={budget.name}>
-              <div className="flex justify-between gap-3 mb-2">
-                <p className="text-sm font-medium text-on-surface">
-                  {budget.name}
-                </p>
-
-                <p className="text-xs text-on-surface-variant">
-                  ₹{budget.spent.toLocaleString("en-IN")} / ₹
-                  {budget.limit.toLocaleString("en-IN")}
-                </p>
-              </div>
-
-              <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${budget.color}`}
-                  style={{ width: `${Math.min(percentage, 100)}%` }}
-                />
-              </div>
-
-              <p className="text-xs text-on-surface-variant mt-1.5">
-                {Math.round(percentage)}% used
-              </p>
-            </div>
-          );
-        })}
+      <div className="py-10 text-center">
+        <p className="text-sm text-on-surface-variant">
+          No budget data available yet.
+        </p>
       </div>
     </div>
   );
-}
-
-// Account icon
-function LandmarkIcon({ size = 20 }) {
-  return <CreditCard size={size} />;
 }
 
 // Main dashboard
 export default function Dashboard() {
+  const navigate = useNavigate();
+
+  const [dashboard, setDashboard] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      try {
+        const [dashboardResponse, accountsResponse] = await Promise.all([
+          api.get("/dashboard"),
+          api.get("/accounts"),
+        ]);
+
+        setDashboard(dashboardResponse.data.dashboard);
+        setAccounts(accountsResponse.data.accounts);
+      } catch (error) {
+        setError(
+          error.response?.data?.message ||
+            "Unable to load dashboard. Please try again.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboard();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="py-20 text-center text-on-surface-variant">
+        Loading dashboard...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 text-center">
+        <p className="text-sm text-error">{error}</p>
+
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 text-sm text-primary font-medium hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const summary = [
+    {
+      title: "Total Income",
+      amount: dashboard.totalIncome,
+      description: "All recorded income",
+      icon: ArrowDownRight,
+    },
+    {
+      title: "Total Expenses",
+      amount: dashboard.totalExpenses,
+      description: "All recorded expenses",
+      icon: ArrowUpRight,
+    },
+    {
+      title: "Net Savings",
+      amount: dashboard.netSavings,
+      description: "Income minus expenses",
+      icon: PiggyBank,
+    },
+    {
+      title: "Available Balance",
+      amount: dashboard.totalBalance,
+      description: `Across ${dashboard.accountCount} active accounts`,
+      icon: Wallet,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Welcome section */}
@@ -386,7 +277,10 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <button className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary px-4 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition-all duration-200 active:scale-95">
+          <button
+            onClick={() => navigate("/transactions")}
+            className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary px-4 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition-all duration-200 active:scale-95"
+          >
             <Plus size={17} />
             Add Transaction
           </button>
@@ -402,7 +296,7 @@ export default function Dashboard() {
         ))}
       </section>
 
-      {/* Balance and chart */}
+      {/* Account balances and cash flow */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         <ScrollReveal delay={100}>
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-sm transition-shadow duration-300">
@@ -411,15 +305,24 @@ export default function Dashboard() {
               subtitle="Your available money"
             />
 
-            <div>
-              {accounts.map((account, index) => (
-                <ScrollReveal key={account.name} delay={index * 100}>
-                  <AccountCard account={account} />
-                </ScrollReveal>
-              ))}
-            </div>
+            {accounts.length > 0 ? (
+              <div>
+                {accounts.map((account, index) => (
+                  <ScrollReveal key={account._id} delay={index * 100}>
+                    <AccountCard account={account} />
+                  </ScrollReveal>
+                ))}
+              </div>
+            ) : (
+              <p className="py-8 text-center text-sm text-on-surface-variant">
+                No accounts added yet.
+              </p>
+            )}
 
-            <button className="w-full mt-4 py-2.5 border border-outline-variant rounded-lg text-sm text-primary font-medium hover:bg-surface-container transition-colors duration-200">
+            <button
+              onClick={() => navigate("/accounts")}
+              className="w-full mt-4 py-2.5 border border-outline-variant rounded-lg text-sm text-primary font-medium hover:bg-surface-container transition-colors duration-200"
+            >
               Manage Accounts
             </button>
           </div>
@@ -441,19 +344,28 @@ export default function Dashboard() {
                 title="Recent Transactions"
                 subtitle="Your latest financial activity"
                 action={
-                  <button className="text-sm text-primary font-medium hover:underline">
+                  <button
+                    onClick={() => navigate("/transactions")}
+                    className="text-sm text-primary font-medium hover:underline"
+                  >
                     View all
                   </button>
                 }
               />
 
-              <div>
-                {transactions.map((transaction, index) => (
-                  <ScrollReveal key={transaction.title} delay={index * 80}>
-                    <TransactionRow transaction={transaction} />
-                  </ScrollReveal>
-                ))}
-              </div>
+              {dashboard.recentTransactions.length > 0 ? (
+                <div>
+                  {dashboard.recentTransactions.map((transaction, index) => (
+                    <ScrollReveal key={transaction._id} delay={index * 80}>
+                      <TransactionRow transaction={transaction} />
+                    </ScrollReveal>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-8 text-center text-sm text-on-surface-variant">
+                  No transactions recorded yet.
+                </p>
+              )}
             </div>
           </ScrollReveal>
         </div>

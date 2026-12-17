@@ -1,14 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
-  ArrowUpRight,
   Banknote,
   Building2,
   Check,
   CreditCard,
   MoreHorizontal,
-  Pencil,
   Plus,
   Search,
   Smartphone,
@@ -16,62 +14,37 @@ import {
   X,
 } from "lucide-react";
 
+import api from "../../api/axios";
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
-// Demo account data
-const initialAccounts = [
-  {
-    id: 1,
-    name: "HDFC Bank",
-    type: "Bank",
-    institution: "HDFC Bank",
-    balance: 18500,
-    number: "•••• 4582",
-  },
-  {
-    id: 2,
-    name: "Physical Cash",
-    type: "Cash",
-    institution: "Cash in hand",
-    balance: 4200,
-    number: "",
-  },
-  {
-    id: 3,
-    name: "Google Pay",
-    type: "UPI",
-    institution: "Google Pay",
-    balance: 5750,
-    number: "manoj@okaxis",
-  },
-  {
-    id: 4,
-    name: "PhonePe Wallet",
-    type: "Wallet",
-    institution: "PhonePe",
-    balance: 4000,
-    number: "•••• 8921",
-  },
+// Account types used by the backend
+const accountTypes = [
+  { label: "Bank", value: "bank" },
+  { label: "UPI", value: "upi" },
+  { label: "Wallet", value: "wallet" },
+  { label: "Cash", value: "cash" },
 ];
-
-// Account type options
-const accountTypes = ["Bank", "UPI", "Wallet", "Cash", "Other"];
 
 // Currency formatter
 function formatCurrency(amount) {
-  return `₹${Number(amount).toLocaleString("en-IN")}`;
+  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+}
+
+// Convert backend account type to UI label
+function getAccountTypeLabel(type) {
+  return accountTypes.find((item) => item.value === type)?.label || type;
 }
 
 // Get account icon
 function getAccountIcon(type) {
   switch (type) {
-    case "Bank":
+    case "bank":
       return Building2;
-    case "UPI":
+    case "upi":
       return Smartphone;
-    case "Wallet":
+    case "wallet":
       return Wallet;
-    case "Cash":
+    case "cash":
       return Banknote;
     default:
       return CreditCard;
@@ -81,13 +54,13 @@ function getAccountIcon(type) {
 // Get account icon background
 function getAccountColor(type) {
   switch (type) {
-    case "Bank":
+    case "bank":
       return "bg-blue-100 text-blue-600";
-    case "UPI":
+    case "upi":
       return "bg-purple-100 text-purple-600";
-    case "Wallet":
+    case "wallet":
       return "bg-orange-100 text-orange-600";
-    case "Cash":
+    case "cash":
       return "bg-green-100 text-green-600";
     default:
       return "bg-gray-100 text-gray-600";
@@ -141,7 +114,7 @@ function AccountCard({ account, onEdit }) {
         </p>
 
         <p className="text-xs text-on-surface-variant mt-1">
-          {account.institution}
+          {getAccountTypeLabel(account.type)}
         </p>
       </div>
 
@@ -149,16 +122,16 @@ function AccountCard({ account, onEdit }) {
         <p className="text-xs text-on-surface-variant">Available balance</p>
 
         <p className="text-xl font-semibold text-on-surface mt-1">
-          {formatCurrency(account.balance)}
+          {formatCurrency(account.currentBalance)}
         </p>
 
         <div className="flex items-center justify-between mt-4">
           <span className="text-xs text-on-surface-variant">
-            {account.number || account.type}
+            {getAccountTypeLabel(account.type)}
           </span>
 
           <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant">
-            {account.type}
+            {getAccountTypeLabel(account.type)}
           </span>
         </div>
       </div>
@@ -167,14 +140,12 @@ function AccountCard({ account, onEdit }) {
 }
 
 // Add or edit account modal
-function AccountModal({ account, onClose, onSave }) {
+function AccountModal({ account, onClose, onSave, saving, error }) {
   const [name, setName] = useState(account?.name || "");
-  const [type, setType] = useState(account?.type || "Bank");
-  const [institution, setInstitution] = useState(account?.institution || "");
+  const [type, setType] = useState(account?.type || "bank");
   const [balance, setBalance] = useState(
-    account ? String(account.balance) : "",
+    account ? String(account.openingBalance || 0) : "0",
   );
-  const [number, setNumber] = useState(account?.number || "");
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -184,12 +155,9 @@ function AccountModal({ account, onClose, onSave }) {
     }
 
     onSave({
-      id: account?.id,
       name: name.trim(),
       type,
-      institution: institution.trim() || type,
-      balance: Number(balance),
-      number: number.trim(),
+      openingBalance: Number(balance),
     });
   }
 
@@ -216,6 +184,7 @@ function AccountModal({ account, onClose, onSave }) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition"
           >
@@ -250,8 +219,8 @@ function AccountModal({ account, onClose, onSave }) {
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
             >
               {accountTypes.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+                <option key={item.value} value={item.value}>
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -259,21 +228,7 @@ function AccountModal({ account, onClose, onSave }) {
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
-              Institution / Provider
-            </label>
-
-            <input
-              type="text"
-              value={institution}
-              onChange={(event) => setInstitution(event.target.value)}
-              placeholder="e.g. State Bank of India"
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-on-surface mb-2">
-              {account ? "Current Balance" : "Opening Balance"}
+              Opening Balance
             </label>
 
             <input
@@ -282,29 +237,16 @@ function AccountModal({ account, onClose, onSave }) {
               step="0.01"
               value={balance}
               onChange={(event) => setBalance(event.target.value)}
-              placeholder="Enter amount"
               required
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
             />
+
+            <p className="text-xs text-on-surface-variant mt-1">
+              The starting balance before recorded transactions.
+            </p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-on-surface mb-2">
-              Account Number / UPI ID
-              <span className="font-normal text-on-surface-variant">
-                {" "}
-                (Optional)
-              </span>
-            </label>
-
-            <input
-              type="text"
-              value={number}
-              onChange={(event) => setNumber(event.target.value)}
-              placeholder="e.g. •••• 1234"
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
-            />
-          </div>
+          {error && <p className="text-sm text-red-500">{error}</p>}
 
           <div className="flex gap-3 pt-2">
             <button
@@ -317,9 +259,10 @@ function AccountModal({ account, onClose, onSave }) {
 
             <button
               type="submit"
-              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition"
+              disabled={saving}
+              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
             >
-              {account ? "Save Changes" : "Add Account"}
+              {saving ? "Saving..." : account ? "Save Changes" : "Add Account"}
             </button>
           </div>
         </form>
@@ -329,44 +272,35 @@ function AccountModal({ account, onClose, onSave }) {
 }
 
 // Transfer money modal
-function TransferModal({ accounts, onClose, onTransfer }) {
+function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
-  const [error, setError] = useState("");
+  const [description, setDescription] = useState("");
 
   function handleSubmit(event) {
     event.preventDefault();
 
     const transferAmount = Number(amount);
-    const sourceAccount = accounts.find(
-      (account) => account.id === Number(from),
-    );
-    const destinationAccount = accounts.find(
-      (account) => account.id === Number(to),
-    );
 
-    if (!sourceAccount || !destinationAccount) {
-      setError("Please select both accounts.");
+    if (!from || !to) {
       return;
     }
 
-    if (sourceAccount.id === destinationAccount.id) {
-      setError("Choose two different accounts.");
+    if (from === to) {
       return;
     }
 
     if (!transferAmount || transferAmount <= 0) {
-      setError("Enter a valid transfer amount.");
       return;
     }
 
-    if (transferAmount > sourceAccount.balance) {
-      setError("Insufficient balance in the source account.");
-      return;
-    }
-
-    onTransfer(sourceAccount.id, destinationAccount.id, transferAmount);
+    onTransfer({
+      account: from,
+      toAccount: to,
+      amount: transferAmount,
+      description: description.trim(),
+    });
   }
 
   return (
@@ -390,6 +324,7 @@ function TransferModal({ accounts, onClose, onTransfer }) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition"
           >
@@ -406,13 +341,14 @@ function TransferModal({ accounts, onClose, onTransfer }) {
             <select
               value={from}
               onChange={(event) => setFrom(event.target.value)}
+              required
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
             >
               <option value="">Select source account</option>
 
               {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name} — {formatCurrency(account.balance)}
+                <option key={account._id} value={account._id}>
+                  {account.name} — {formatCurrency(account.currentBalance)}
                 </option>
               ))}
             </select>
@@ -432,12 +368,13 @@ function TransferModal({ accounts, onClose, onTransfer }) {
             <select
               value={to}
               onChange={(event) => setTo(event.target.value)}
+              required
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
             >
               <option value="">Select destination account</option>
 
               {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
+                <option key={account._id} value={account._id}>
                   {account.name}
                 </option>
               ))}
@@ -455,7 +392,22 @@ function TransferModal({ accounts, onClose, onTransfer }) {
               step="0.01"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
+              required
               placeholder="Enter amount"
+              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-2">
+              Description (Optional)
+            </label>
+
+            <input
+              type="text"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="e.g. Bank to cash"
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
             />
           </div>
@@ -473,9 +425,10 @@ function TransferModal({ accounts, onClose, onTransfer }) {
 
             <button
               type="submit"
-              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition"
+              disabled={saving}
+              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
             >
-              Transfer Money
+              {saving ? "Transferring..." : "Transfer Money"}
             </button>
           </div>
         </form>
@@ -486,26 +439,51 @@ function TransferModal({ accounts, onClose, onTransfer }) {
 
 // Main Accounts page
 export default function Accounts() {
-  const [accounts, setAccounts] = useState(initialAccounts);
+  const [accounts, setAccounts] = useState([]);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
+
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
+
+  // Fetch accounts from backend
+  async function fetchAccounts() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await api.get("/accounts");
+      setAccounts(response.data.accounts || []);
+    } catch (error) {
+      setError(error.response?.data?.message || "Failed to load accounts.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchAccounts();
+  }, []);
+
   // Calculate account totals
   const totalBalance = accounts.reduce(
-    (total, account) => total + account.balance,
+    (total, account) => total + Number(account.currentBalance || 0),
     0,
   );
 
   const bankBalance = accounts
-    .filter((account) => account.type === "Bank")
-    .reduce((total, account) => total + account.balance, 0);
+    .filter((account) => account.type === "bank")
+    .reduce((total, account) => total + Number(account.currentBalance || 0), 0);
 
   const cashBalance = accounts
-    .filter((account) => account.type === "Cash")
-    .reduce((total, account) => total + account.balance, 0);
+    .filter((account) => account.type === "cash")
+    .reduce((total, account) => total + Number(account.currentBalance || 0), 0);
 
   // Search and filter accounts
   const filteredAccounts = useMemo(() => {
@@ -513,68 +491,73 @@ export default function Accounts() {
       const matchesFilter =
         activeFilter === "All" || account.type === activeFilter;
 
-      const matchesSearch =
-        account.name.toLowerCase().includes(search.toLowerCase()) ||
-        account.institution.toLowerCase().includes(search.toLowerCase());
+      const matchesSearch = account.name
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
       return matchesFilter && matchesSearch;
     });
   }, [accounts, activeFilter, search]);
 
-  // Add or update account
-  function handleSaveAccount(accountData) {
-    if (accountData.id) {
-      setAccounts((currentAccounts) =>
-        currentAccounts.map((account) =>
-          account.id === accountData.id ? accountData : account,
-        ),
-      );
-    } else {
-      setAccounts((currentAccounts) => [
-        ...currentAccounts,
-        {
-          ...accountData,
-          id: Date.now(),
-        },
-      ]);
-    }
+  // Add or update account through backend
+  async function handleSaveAccount(accountData) {
+    try {
+      setSaving(true);
+      setModalError("");
 
-    setShowAccountModal(false);
-    setEditingAccount(null);
+      if (editingAccount) {
+        await api.put(`/accounts/${editingAccount._id}`, accountData);
+      } else {
+        await api.post("/accounts", accountData);
+      }
+
+      await fetchAccounts();
+
+      setShowAccountModal(false);
+      setEditingAccount(null);
+    } catch (error) {
+      setModalError(error.response?.data?.message || "Failed to save account.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  // Transfer money between accounts
-  function handleTransfer(fromId, toId, amount) {
-    setAccounts((currentAccounts) =>
-      currentAccounts.map((account) => {
-        if (account.id === fromId) {
-          return {
-            ...account,
-            balance: account.balance - amount,
-          };
-        }
+  // Create a transfer transaction through backend
+  async function handleTransfer(transferData) {
+    try {
+      setSaving(true);
+      setModalError("");
 
-        if (account.id === toId) {
-          return {
-            ...account,
-            balance: account.balance + amount,
-          };
-        }
+      await api.post("/transactions", {
+        type: "transfer",
+        amount: transferData.amount,
+        account: transferData.account,
+        toAccount: transferData.toAccount,
+        description: transferData.description,
+        date: new Date().toISOString(),
+      });
 
-        return account;
-      }),
-    );
+      await fetchAccounts();
 
-    setShowTransferModal(false);
+      setShowTransferModal(false);
+    } catch (error) {
+      setModalError(
+        error.response?.data?.message || "Failed to transfer money.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openEditModal(account) {
     setEditingAccount(account);
+    setModalError("");
     setShowAccountModal(true);
   }
 
   function openAddModal() {
     setEditingAccount(null);
+    setModalError("");
     setShowAccountModal(true);
   }
 
@@ -593,7 +576,10 @@ export default function Accounts() {
 
           <div className="flex flex-col sm:flex-row gap-2">
             <button
-              onClick={() => setShowTransferModal(true)}
+              onClick={() => {
+                setModalError("");
+                setShowTransferModal(true);
+              }}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface text-sm font-medium hover:bg-surface-container transition"
             >
               <ArrowLeftRight size={17} />
@@ -611,135 +597,161 @@ export default function Accounts() {
         </div>
       </ScrollReveal>
 
-      {/* Account summary */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        <ScrollReveal delay={100}>
-          <SummaryCard
-            title="Total Balance"
-            amount={formatCurrency(totalBalance)}
-            description="Across all your accounts"
-            icon={Wallet}
-          />
-        </ScrollReveal>
+      {/* Loading state */}
+      {loading && (
+        <div className="text-center py-10 text-sm text-on-surface-variant">
+          Loading accounts...
+        </div>
+      )}
 
-        <ScrollReveal delay={200}>
-          <SummaryCard
-            title="Bank Balance"
-            amount={formatCurrency(bankBalance)}
-            description="Money in bank accounts"
-            icon={Building2}
-          />
-        </ScrollReveal>
+      {/* Error state */}
+      {!loading && error && (
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 text-center">
+          <p className="text-sm text-red-500">{error}</p>
 
-        <ScrollReveal delay={300}>
-          <SummaryCard
-            title="Physical Cash"
-            amount={formatCurrency(cashBalance)}
-            description="Cash currently in hand"
-            icon={Banknote}
-          />
-        </ScrollReveal>
-      </section>
+          <button
+            onClick={fetchAccounts}
+            className="mt-3 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm"
+          >
+            Try Again
+          </button>
+        </div>
+      )}
 
-      {/* Account list */}
-      <ScrollReveal delay={100}>
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-          {/* Section heading */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-            <div>
-              <h2 className="text-lg font-semibold text-on-surface">
-                My Accounts
-              </h2>
-
-              <p className="text-sm text-on-surface-variant mt-1">
-                {accounts.length} accounts available
-              </p>
-            </div>
-
-            {/* Search */}
-            <div className="relative w-full lg:max-w-xs">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
+      {!loading && !error && (
+        <>
+          {/* Account summary */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <ScrollReveal delay={100}>
+              <SummaryCard
+                title="Total Balance"
+                amount={formatCurrency(totalBalance)}
+                description="Across all your accounts"
+                icon={Wallet}
               />
+            </ScrollReveal>
 
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search accounts..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
+            <ScrollReveal delay={200}>
+              <SummaryCard
+                title="Bank Balance"
+                amount={formatCurrency(bankBalance)}
+                description="Money in bank accounts"
+                icon={Building2}
               />
-            </div>
-          </div>
+            </ScrollReveal>
 
-          {/* Filters */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5">
-            {["All", ...accountTypes].map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setActiveFilter(filter)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
-                  activeFilter === filter
-                    ? "bg-primary text-on-primary"
-                    : "bg-surface-container text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
-          </div>
+            <ScrollReveal delay={300}>
+              <SummaryCard
+                title="Physical Cash"
+                amount={formatCurrency(cashBalance)}
+                description="Cash currently in hand"
+                icon={Banknote}
+              />
+            </ScrollReveal>
+          </section>
 
-          {/* Account cards */}
-          {filteredAccounts.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredAccounts.map((account, index) => (
-                <ScrollReveal
-                  key={account.id}
-                  delay={Math.min(index * 80, 320)}
-                >
-                  <AccountCard account={account} onEdit={openEditModal} />
-                </ScrollReveal>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12">
-              <div className="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center mx-auto text-on-surface-variant">
-                <Wallet size={25} />
+          {/* Account list */}
+          <ScrollReveal delay={100}>
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-lg font-semibold text-on-surface">
+                    My Accounts
+                  </h2>
+
+                  <p className="text-sm text-on-surface-variant mt-1">
+                    {accounts.length} accounts available
+                  </p>
+                </div>
+
+                {/* Search */}
+                <div className="relative w-full lg:max-w-xs">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
+                  />
+
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search accounts..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
               </div>
 
-              <h3 className="text-base font-semibold text-on-surface mt-4">
-                No accounts found
-              </h3>
+              {/* Filters */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5">
+                {["All", ...accountTypes.map((item) => item.value)].map(
+                  (filter) => (
+                    <button
+                      key={filter}
+                      onClick={() => setActiveFilter(filter)}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                        activeFilter === filter
+                          ? "bg-primary text-on-primary"
+                          : "bg-surface-container text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {filter === "All" ? "All" : getAccountTypeLabel(filter)}
+                    </button>
+                  ),
+                )}
+              </div>
 
-              <p className="text-sm text-on-surface-variant mt-1">
-                Try changing your search or filter.
-              </p>
+              {/* Account cards */}
+              {filteredAccounts.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredAccounts.map((account, index) => (
+                    <ScrollReveal
+                      key={account._id}
+                      delay={Math.min(index * 80, 320)}
+                    >
+                      <AccountCard account={account} onEdit={openEditModal} />
+                    </ScrollReveal>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <div className="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center mx-auto text-on-surface-variant">
+                    <Wallet size={25} />
+                  </div>
+
+                  <h3 className="text-base font-semibold text-on-surface mt-4">
+                    No accounts found
+                  </h3>
+
+                  <p className="text-sm text-on-surface-variant mt-1">
+                    Try changing your search or filter, or add an account.
+                  </p>
+                </div>
+              )}
+            </section>
+          </ScrollReveal>
+
+          {/* Account information */}
+          <ScrollReveal delay={150}>
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-outline-variant bg-surface-container-low">
+              <div className="w-9 h-9 shrink-0 rounded-lg bg-primary-container text-primary flex items-center justify-center">
+                <Check size={18} />
+              </div>
+
+              <div>
+                <p className="text-sm font-medium text-on-surface">
+                  Balances update automatically
+                </p>
+
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
+                  Account balances are calculated from opening balances and
+                  recorded financial transactions. Transfers are recorded as
+                  transactions instead of changing balances only in the page.
+                </p>
+              </div>
             </div>
-          )}
-        </section>
-      </ScrollReveal>
-
-      {/* Account information */}
-      <ScrollReveal delay={150}>
-        <div className="flex items-start gap-3 p-4 rounded-xl border border-outline-variant bg-surface-container-low">
-          <div className="w-9 h-9 shrink-0 rounded-lg bg-primary-container text-primary flex items-center justify-center">
-            <Check size={18} />
-          </div>
-
-          <div>
-            <p className="text-sm font-medium text-on-surface">
-              Keep your balances up to date
-            </p>
-
-            <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
-              Account balances are updated when you add, edit, or transfer
-              money. Once transactions are connected, balances will be
-              calculated automatically from your financial activity.
-            </p>
-          </div>
-        </div>
-      </ScrollReveal>
+          </ScrollReveal>
+        </>
+      )}
 
       {/* Add / Edit modal */}
       {showAccountModal && (
@@ -750,6 +762,8 @@ export default function Accounts() {
             setEditingAccount(null);
           }}
           onSave={handleSaveAccount}
+          saving={saving}
+          error={modalError}
         />
       )}
 
@@ -759,6 +773,8 @@ export default function Accounts() {
           accounts={accounts}
           onClose={() => setShowTransferModal(false)}
           onTransfer={handleTransfer}
+          saving={saving}
+          error={modalError}
         />
       )}
     </div>
