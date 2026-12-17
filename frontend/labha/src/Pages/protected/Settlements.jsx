@@ -1,11 +1,8 @@
-
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarDays,
-  CheckCircle2,
-  CircleDollarSign,
   Clock3,
   HandCoins,
   History,
@@ -16,113 +13,40 @@ import {
   Users,
   Wallet,
   X,
-} from 'lucide-react'
+} from "lucide-react";
 
-import ScrollReveal from '../../components/common/ScrollReveal.jsx'
-
-// Demo records
-const initialRecords = [
-  {
-    id: 1,
-    person: 'Rahul',
-    type: 'Lent',
-    amount: 2000,
-    repaid: 500,
-    date: '2026-12-05',
-    dueDate: '2026-12-25',
-    note: 'Personal loan',
-  },
-  {
-    id: 2,
-    person: 'Amit',
-    type: 'Lent',
-    amount: 1500,
-    repaid: 0,
-    date: '2026-12-10',
-    dueDate: '2026-12-20',
-    note: 'Emergency help',
-  },
-  {
-    id: 3,
-    person: 'Rahul',
-    type: 'Borrowed',
-    amount: 1000,
-    repaid: 300,
-    date: '2026-12-08',
-    dueDate: '2026-12-30',
-    note: 'Borrowed for expenses',
-  },
-  {
-    id: 4,
-    person: 'Priya',
-    type: 'Borrowed',
-    amount: 800,
-    repaid: 0,
-    date: '2026-12-12',
-    dueDate: '2026-12-22',
-    note: 'Shared purchase',
-  },
-  {
-    id: 5,
-    person: 'Amit',
-    type: 'Expense',
-    amount: 250,
-    repaid: 0,
-    date: '2026-12-13',
-    dueDate: '',
-    note: 'Paid for lunch',
-  },
-]
-
-// Demo repayment history
-const initialRepayments = [
-  {
-    id: 1,
-    recordId: 1,
-    person: 'Rahul',
-    type: 'Received',
-    amount: 500,
-    date: '2026-12-08',
-  },
-  {
-    id: 2,
-    recordId: 3,
-    person: 'Rahul',
-    type: 'Paid',
-    amount: 300,
-    date: '2026-12-11',
-  },
-]
+import api from "../../api/axios.js";
+import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
 // Format currency
 function formatCurrency(amount) {
-  return `₹${Number(amount).toLocaleString('en-IN')}`
+  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 }
 
 // Format date
 function formatDate(date) {
-  if (!date) return 'Not specified'
+  if (!date) return "Not specified";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-// Calculate outstanding amount
+// Get outstanding amount
 function getOutstanding(record) {
-  return Math.max(record.amount - record.repaid, 0)
+  return Math.max(Number(record.amount) - Number(record.paidAmount || 0), 0);
 }
 
-// Get record status
+// Get status
 function getStatus(record) {
-  const outstanding = getOutstanding(record)
+  const outstanding = getOutstanding(record);
 
-  if (outstanding === 0) return 'Completed'
-  if (record.repaid > 0) return 'Partially Paid'
+  if (outstanding === 0) return "Completed";
+  if (record.paidAmount > 0) return "Partially Paid";
 
-  return 'Pending'
+  return "Pending";
 }
 
 // Summary card
@@ -132,7 +56,9 @@ function SummaryCard({ title, amount, description, icon: Icon, color }) {
       <div className="flex items-center justify-between">
         <p className="text-sm text-on-surface-variant">{title}</p>
 
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}
+        >
           <Icon size={20} />
         </div>
       </div>
@@ -141,33 +67,32 @@ function SummaryCard({ title, amount, description, icon: Icon, color }) {
         {formatCurrency(amount)}
       </h3>
 
-      <p className="text-xs text-on-surface-variant mt-2">
-        {description}
-      </p>
+      <p className="text-xs text-on-surface-variant mt-2">{description}</p>
     </div>
-  )
+  );
 }
 
-// Record status badge
+// Status badge
 function StatusBadge({ status }) {
   const styles = {
-    Pending: 'bg-orange-50 text-orange-600',
-    'Partially Paid': 'bg-blue-50 text-blue-600',
-    Completed: 'bg-green-50 text-green-600',
-  }
+    Pending: "bg-orange-50 text-orange-600",
+    "Partially Paid": "bg-blue-50 text-blue-600",
+    Completed: "bg-green-50 text-green-600",
+  };
 
   return (
-    <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${styles[status]}`}>
+    <span
+      className={`text-xs font-medium px-2.5 py-1 rounded-full ${styles[status]}`}
+    >
       {status}
     </span>
-  )
+  );
 }
 
-// Individual lending / borrowing record
+// Record card
 function RecordCard({ record, onRepay }) {
-  const outstanding = getOutstanding(record)
-  const status = getStatus(record)
-  const isLent = record.type === 'Lent'
+  const outstanding = getOutstanding(record);
+  const isLent = record.type === "lent";
 
   return (
     <div className="border border-outline-variant rounded-xl p-4 hover:shadow-sm transition">
@@ -176,35 +101,35 @@ function RecordCard({ record, onRepay }) {
           <div
             className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
               isLent
-                ? 'bg-green-100 text-green-600'
-                : 'bg-orange-100 text-orange-600'
+                ? "bg-green-100 text-green-600"
+                : "bg-orange-100 text-orange-600"
             }`}
           >
-            {isLent ? (
-              <ArrowUpRight size={19} />
-            ) : (
-              <ArrowDownLeft size={19} />
-            )}
+            {isLent ? <ArrowUpRight size={19} /> : <ArrowDownLeft size={19} />}
           </div>
 
           <div>
             <h3 className="text-sm font-semibold text-on-surface">
-              {record.person}
+              {record.person?.name || "Unknown person"}
             </h3>
 
             <p className="text-xs text-on-surface-variant mt-1">
-              {isLent ? 'Money lent' : 'Money borrowed'} · {formatDate(record.date)}
+              {isLent ? "Money lent" : "Money borrowed"} ·{" "}
+              {formatDate(record.date)}
+            </p>
+
+            <p className="text-xs text-on-surface-variant mt-1">
+              Account: {record.account?.name || "Unknown account"}
             </p>
           </div>
         </div>
 
-        <StatusBadge status={status} />
+        <StatusBadge status={getStatus(record)} />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-5">
         <div>
           <p className="text-xs text-on-surface-variant">Original amount</p>
-
           <p className="text-sm font-semibold text-on-surface mt-1">
             {formatCurrency(record.amount)}
           </p>
@@ -212,26 +137,24 @@ function RecordCard({ record, onRepay }) {
 
         <div>
           <p className="text-xs text-on-surface-variant">
-            {isLent ? 'Received back' : 'Repaid'}
+            {isLent ? "Received back" : "Repaid"}
           </p>
-
           <p className="text-sm font-semibold text-green-600 mt-1">
-            {formatCurrency(record.repaid)}
+            {formatCurrency(record.paidAmount)}
           </p>
         </div>
 
         <div>
           <p className="text-xs text-on-surface-variant">Outstanding</p>
-
           <p className="text-sm font-semibold text-on-surface mt-1">
             {formatCurrency(outstanding)}
           </p>
         </div>
       </div>
 
-      {record.note && (
+      {record.description && (
         <p className="text-xs text-on-surface-variant mt-4">
-          Note: {record.note}
+          Note: {record.description}
         </p>
       )}
 
@@ -247,51 +170,84 @@ function RecordCard({ record, onRepay }) {
             className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-on-primary text-xs font-medium hover:opacity-90 transition"
           >
             <HandCoins size={15} />
-            {isLent ? 'Record Received' : 'Record Repayment'}
+            {isLent ? "Record Received" : "Record Repayment"}
           </button>
         )}
       </div>
     </div>
-  )
+  );
 }
 
-// Add new lending, borrowing, or expense record
-function AddRecordModal({ onClose, onSave }) {
-  const [person, setPerson] = useState('')
-  const [type, setType] = useState('Lent')
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
-  const [dueDate, setDueDate] = useState('')
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
+// Add settlement record
+function AddRecordModal({ people, accounts, onClose, onSave }) {
+  const [personId, setPersonId] = useState("");
+  const [newPersonName, setNewPersonName] = useState("");
+  const [type, setType] = useState("lent");
+  const [amount, setAmount] = useState("");
+  const [account, setAccount] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(event) {
-    event.preventDefault()
-
-    if (!person.trim()) {
-      setError("Please enter a person's name.")
-      return
-    }
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
 
     if (!amount || Number(amount) <= 0) {
-      setError('Please enter a valid amount.')
-      return
+      setError("Please enter a valid amount.");
+      return;
     }
 
-    if (type !== 'Expense' && dueDate && dueDate < date) {
-      setError('Expected return date cannot be before the record date.')
-      return
+    if (!account) {
+      setError("Please select an account.");
+      return;
     }
 
-    onSave({
-      person: person.trim(),
-      type,
-      amount: Number(amount),
-      repaid: 0,
-      date,
-      dueDate: type === 'Expense' ? '' : dueDate,
-      note: note.trim(),
-    })
+    if (dueDate && dueDate < date) {
+      setError("Expected return date cannot be before the record date.");
+      return;
+    }
+
+    if (!personId && newPersonName.trim().length < 2) {
+      setError("Select a person or enter a new name.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      let selectedPersonId = personId;
+
+      // Create a new person when their name is entered
+      if (!selectedPersonId) {
+        const personResponse = await api.post("/people", {
+          name: newPersonName.trim(),
+        });
+
+        selectedPersonId = personResponse.data.person._id;
+      }
+
+      await api.post("/settlements", {
+        person: selectedPersonId,
+        type,
+        amount: Number(amount),
+        account,
+        description: description.trim(),
+        date,
+        dueDate: dueDate || null,
+      });
+
+      onSave();
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to save the settlement record.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -308,9 +264,8 @@ function AddRecordModal({ onClose, onSave }) {
             <h2 className="text-xl font-semibold text-on-surface">
               Add a Record
             </h2>
-
             <p className="text-sm text-on-surface-variant mt-1">
-              Record money lent, borrowed, or paid for someone.
+              Record money lent or borrowed.
             </p>
           </div>
 
@@ -328,19 +283,22 @@ function AddRecordModal({ onClose, onSave }) {
               Record Type
             </label>
 
-            <div className="grid grid-cols-3 gap-2">
-              {['Lent', 'Borrowed', 'Expense'].map((item) => (
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: "lent", label: "Lent" },
+                { value: "borrowed", label: "Borrowed" },
+              ].map((item) => (
                 <button
-                  key={item}
+                  key={item.value}
                   type="button"
-                  onClick={() => setType(item)}
-                  className={`py-2.5 rounded-lg border text-xs sm:text-sm font-medium transition ${
-                    type === item
-                      ? 'border-primary bg-primary-container text-primary'
-                      : 'border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                  onClick={() => setType(item.value)}
+                  className={`py-2.5 rounded-lg border text-sm font-medium transition ${
+                    type === item.value
+                      ? "border-primary bg-primary-container text-primary"
+                      : "border-outline-variant text-on-surface-variant hover:bg-surface-container"
                   }`}
                 >
-                  {item === 'Expense' ? 'Non-recoverable' : item}
+                  {item.label}
                 </button>
               ))}
             </div>
@@ -348,17 +306,60 @@ function AddRecordModal({ onClose, onSave }) {
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
-              Person's Name
+              Existing Person
             </label>
 
-            <input
-              type="text"
-              value={person}
-              onChange={(event) => setPerson(event.target.value)}
-              placeholder="Enter person's name"
+            <select
+              value={personId}
+              onChange={(event) => {
+                setPersonId(event.target.value);
+                setNewPersonName("");
+              }}
+              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+            >
+              <option value="">Select a person (optional)</option>
+              {people.map((person) => (
+                <option key={person._id} value={person._id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!personId && (
+            <div>
+              <label className="block text-sm font-medium text-on-surface mb-2">
+                Or Add New Person
+              </label>
+
+              <input
+                type="text"
+                value={newPersonName}
+                onChange={(event) => setNewPersonName(event.target.value)}
+                placeholder="Enter person's name"
+                className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-2">
+              Account
+            </label>
+
+            <select
+              value={account}
+              onChange={(event) => setAccount(event.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
-            />
+              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+            >
+              <option value="">Select account</option>
+              {accounts.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.name} ({item.type})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -378,7 +379,7 @@ function AddRecordModal({ onClose, onSave }) {
             />
           </div>
 
-          <div className={`grid gap-4 ${type === 'Expense' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-on-surface mb-2">
                 Date
@@ -393,35 +394,31 @@ function AddRecordModal({ onClose, onSave }) {
               />
             </div>
 
-            {type !== 'Expense' && (
-              <div>
-                <label className="block text-sm font-medium text-on-surface mb-2">
-                  Expected Return Date
-                  <span className="text-on-surface-variant font-normal">
-                    {' '}(Optional)
-                  </span>
-                </label>
+            <div>
+              <label className="block text-sm font-medium text-on-surface mb-2">
+                Expected Return
+              </label>
 
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(event) => setDueDate(event.target.value)}
-                  className="w-full min-w-0 px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
-                />
-              </div>
-            )}
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(event) => setDueDate(event.target.value)}
+                className="w-full min-w-0 px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
-              Note <span className="font-normal text-on-surface-variant">(Optional)</span>
+              Description (Optional)
             </label>
 
             <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
               placeholder="Add a reason or description..."
               rows="3"
+              maxLength="200"
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary resize-none"
             />
           </div>
@@ -432,6 +429,7 @@ function AddRecordModal({ onClose, onSave }) {
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface text-sm font-medium hover:bg-surface-container transition"
             >
               Cancel
@@ -439,50 +437,71 @@ function AddRecordModal({ onClose, onSave }) {
 
             <button
               type="submit"
-              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition"
+              disabled={saving}
+              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
             >
-              Save Record
+              {saving ? "Saving..." : "Save Record"}
             </button>
           </div>
         </form>
       </div>
     </div>
-  )
+  );
 }
 
-// Record a partial or full repayment
-function RepaymentModal({ record, onClose, onSave }) {
-  const outstanding = getOutstanding(record)
-  const isLent = record.type === 'Lent'
+// Record repayment
+function RepaymentModal({ record, accounts, onClose, onSave }) {
+  const outstanding = getOutstanding(record);
+  const isLent = record.type === "lent";
 
-  const [amount, setAmount] = useState(String(outstanding))
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
+  const [amount, setAmount] = useState(String(outstanding));
+  const [account, setAccount] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(event) {
-    event.preventDefault()
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
 
-    const repaymentAmount = Number(amount)
+    const repaymentAmount = Number(amount);
 
     if (!repaymentAmount || repaymentAmount <= 0) {
-      setError('Please enter a valid repayment amount.')
-      return
+      setError("Please enter a valid repayment amount.");
+      return;
     }
 
     if (repaymentAmount > outstanding) {
-      setError(`Amount cannot exceed ${formatCurrency(outstanding)}.`)
-      return
+      setError(`Amount cannot exceed ${formatCurrency(outstanding)}.`);
+      return;
     }
 
-    onSave({
-      recordId: record.id,
-      person: record.person,
-      type: isLent ? 'Received' : 'Paid',
-      amount: repaymentAmount,
-      date,
-      note: note.trim(),
-    })
+    if (!account) {
+      setError("Please select an account.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      await api.post("/repayments", {
+        settlement: record._id,
+        amount: repaymentAmount,
+        account,
+        date,
+        description: description.trim(),
+      });
+
+      onSave();
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to record the repayment.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -491,17 +510,17 @@ function RepaymentModal({ record, onClose, onSave }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-xl p-6"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest rounded-2xl shadow-xl p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-xl font-semibold text-on-surface">
-              {isLent ? 'Record Money Received' : 'Record Repayment'}
+              {isLent ? "Record Money Received" : "Record Repayment"}
             </h2>
 
             <p className="text-sm text-on-surface-variant mt-1">
-              {record.person} · Outstanding {formatCurrency(outstanding)}
+              {record.person?.name} · Outstanding {formatCurrency(outstanding)}
             </p>
           </div>
 
@@ -537,6 +556,26 @@ function RepaymentModal({ record, onClose, onSave }) {
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
+              Account
+            </label>
+
+            <select
+              value={account}
+              onChange={(event) => setAccount(event.target.value)}
+              required
+              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+            >
+              <option value="">Select account</option>
+              {accounts.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.name} ({item.type})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-2">
               Date
             </label>
 
@@ -551,13 +590,14 @@ function RepaymentModal({ record, onClose, onSave }) {
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
-              Note <span className="font-normal text-on-surface-variant">(Optional)</span>
+              Description (Optional)
             </label>
 
             <input
               type="text"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength="200"
               placeholder="Add a note..."
               className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
             />
@@ -569,6 +609,7 @@ function RepaymentModal({ record, onClose, onSave }) {
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface text-sm font-medium hover:bg-surface-container transition"
             >
               Cancel
@@ -576,43 +617,42 @@ function RepaymentModal({ record, onClose, onSave }) {
 
             <button
               type="submit"
-              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition"
+              disabled={saving}
+              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
             >
-              Save Repayment
+              {saving ? "Saving..." : "Save Repayment"}
             </button>
           </div>
         </form>
       </div>
     </div>
-  )
+  );
 }
 
 // Person summary card
 function PersonCard({ person, records, onViewHistory }) {
   const lent = records
-    .filter((record) => record.type === 'Lent')
-    .reduce((total, record) => total + getOutstanding(record), 0)
+    .filter((record) => record.type === "lent")
+    .reduce((total, record) => total + getOutstanding(record), 0);
 
   const borrowed = records
-    .filter((record) => record.type === 'Borrowed')
-    .reduce((total, record) => total + getOutstanding(record), 0)
-
-  const recordCount = records.length
+    .filter((record) => record.type === "borrowed")
+    .reduce((total, record) => total + getOutstanding(record), 0);
 
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div className="flex items-center gap-3">
         <div className="w-11 h-11 rounded-full bg-primary-container text-primary flex items-center justify-center font-semibold">
-          {person.charAt(0).toUpperCase()}
+          {person.name.charAt(0).toUpperCase()}
         </div>
 
         <div>
           <h3 className="text-sm font-semibold text-on-surface">
-            {person}
+            {person.name}
           </h3>
 
           <p className="text-xs text-on-surface-variant mt-1">
-            {recordCount} record{recordCount !== 1 ? 's' : ''}
+            {records.length} record{records.length !== 1 ? "s" : ""}
           </p>
         </div>
       </div>
@@ -620,7 +660,6 @@ function PersonCard({ person, records, onViewHistory }) {
       <div className="grid grid-cols-2 gap-4 mt-5">
         <div>
           <p className="text-xs text-on-surface-variant">They owe you</p>
-
           <p className="text-sm font-semibold text-green-600 mt-1">
             {formatCurrency(lent)}
           </p>
@@ -628,7 +667,6 @@ function PersonCard({ person, records, onViewHistory }) {
 
         <div>
           <p className="text-xs text-on-surface-variant">You owe them</p>
-
           <p className="text-sm font-semibold text-orange-600 mt-1">
             {formatCurrency(borrowed)}
           </p>
@@ -643,120 +681,162 @@ function PersonCard({ person, records, onViewHistory }) {
         <History size={16} />
       </button>
     </div>
-  )
+  );
 }
 
 // Main Settlements page
 export default function Settlements() {
-  const [records, setRecords] = useState(initialRecords)
-  const [repayments, setRepayments] = useState(initialRepayments)
+  const [records, setRecords] = useState([]);
+  const [repayments, setRepayments] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [accounts, setAccounts] = useState([]);
 
-  const [search, setSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState('All')
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [selectedRecord, setSelectedRecord] = useState(null)
-  const [selectedPerson, setSelectedPerson] = useState('')
+  const [search, setSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState("All");
 
-  // Calculate lending and borrowing totals
-  const lendingRecords = records.filter((record) => record.type === 'Lent')
-  const borrowingRecords = records.filter((record) => record.type === 'Borrowed')
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [selectedPerson, setSelectedPerson] = useState(null);
+
+  // Fetch real data from backend
+  async function fetchData() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const [
+        settlementResponse,
+        repaymentResponse,
+        peopleResponse,
+        accountResponse,
+      ] = await Promise.all([
+        api.get("/settlements"),
+        api.get("/repayments"),
+        api.get("/people"),
+        api.get("/accounts"),
+      ]);
+
+      setRecords(settlementResponse.data.settlements || []);
+      setRepayments(repaymentResponse.data.repayments || []);
+      setPeople(peopleResponse.data.people || []);
+      setAccounts(accountResponse.data.accounts || []);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to load settlement data.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Summary calculations
+  const lendingRecords = records.filter((record) => record.type === "lent");
+  const borrowingRecords = records.filter(
+    (record) => record.type === "borrowed",
+  );
 
   const totalLent = lendingRecords.reduce(
-    (total, record) => total + record.amount,
+    (total, record) => total + Number(record.amount),
     0,
-  )
+  );
 
   const totalBorrowed = borrowingRecords.reduce(
-    (total, record) => total + record.amount,
+    (total, record) => total + Number(record.amount),
     0,
-  )
+  );
 
   const outstandingReceivable = lendingRecords.reduce(
     (total, record) => total + getOutstanding(record),
     0,
-  )
+  );
 
   const outstandingPayable = borrowingRecords.reduce(
     (total, record) => total + getOutstanding(record),
     0,
-  )
+  );
 
   const totalRepaid = repayments.reduce(
-    (total, repayment) => total + repayment.amount,
+    (total, repayment) => total + Number(repayment.amount),
     0,
-  )
+  );
 
-  // Person-wise records
-  const people = useMemo(() => {
-    return [...new Set(records.map((record) => record.person))]
-      .sort((a, b) => a.localeCompare(b))
-  }, [records])
-
-  // Search and filter records
+  // Search and filter
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
-      const matchesSearch = record.person
+      const personName = record.person?.name || "";
+
+      const matchesSearch = personName
         .toLowerCase()
-        .includes(search.toLowerCase())
+        .includes(search.toLowerCase());
 
       const matchesFilter =
-        activeFilter === 'All' ||
-        record.type === activeFilter
+        activeFilter === "All" || record.type === activeFilter.toLowerCase();
 
-      return matchesSearch && matchesFilter
-    })
-  }, [records, search, activeFilter])
+      return matchesSearch && matchesFilter;
+    });
+  }, [records, search, activeFilter]);
 
-  // Add a new record
-  function handleAddRecord(recordData) {
-    setRecords((currentRecords) => [
-      {
-        ...recordData,
-        id: Date.now(),
-      },
-      ...currentRecords,
-    ])
-
-    setShowAddModal(false)
-  }
-
-  // Save repayment and update the original record
-  function handleSaveRepayment(repaymentData) {
-    setRepayments((currentRepayments) => [
-      {
-        ...repaymentData,
-        id: Date.now(),
-      },
-      ...currentRepayments,
-    ])
-
-    setRecords((currentRecords) =>
-      currentRecords.map((record) =>
-        record.id === repaymentData.recordId
-          ? {
-              ...record,
-              repaid: record.repaid + repaymentData.amount,
-            }
-          : record,
-      ),
-    )
-
-    setSelectedRecord(null)
-  }
-
-  // Show person-wise history
+  // Get records for selected person
   const personHistory = selectedPerson
-    ? records.filter((record) => record.person === selectedPerson)
-    : []
+    ? records.filter((record) => record.person?._id === selectedPerson._id)
+    : [];
+
+  // Get repayments linked to the selected person's records
+  const personSettlementIds = personHistory.map((record) => record._id);
 
   const personRepayments = selectedPerson
-    ? repayments.filter((repayment) => repayment.person === selectedPerson)
-    : []
+    ? repayments.filter((repayment) =>
+        personSettlementIds.includes(repayment.settlement?._id),
+      )
+    : [];
+
+  // Refresh after adding a settlement
+  async function handleAddRecord() {
+    setShowAddModal(false);
+    await fetchData();
+  }
+
+  // Refresh after repayment
+  async function handleSaveRepayment() {
+    setSelectedRecord(null);
+    await fetchData();
+  }
+
+  if (loading) {
+    return (
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-10 text-center">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-on-surface-variant mt-4">
+          Loading settlements...
+        </p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center">
+        <p className="text-sm text-red-500">{error}</p>
+        <button
+          onClick={fetchData}
+          className="mt-4 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-medium"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-
       {/* Page heading */}
       <ScrollReveal>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -836,7 +916,6 @@ export default function Settlements() {
                 <h3 className="text-sm font-semibold text-on-surface">
                   Expected to receive
                 </h3>
-
                 <p className="text-xs text-on-surface-variant mt-1">
                   Money people still owe you
                 </p>
@@ -858,7 +937,6 @@ export default function Settlements() {
                 <h3 className="text-sm font-semibold text-on-surface">
                   Pending payments
                 </h3>
-
                 <p className="text-xs text-on-surface-variant mt-1">
                   Money you still need to return
                 </p>
@@ -877,10 +955,7 @@ export default function Settlements() {
         <section>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-on-surface">
-                People
-              </h2>
-
+              <h2 className="text-lg font-semibold text-on-surface">People</h2>
               <p className="text-sm text-on-surface-variant mt-1">
                 Your person-wise financial overview
               </p>
@@ -895,12 +970,12 @@ export default function Settlements() {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {people.map((person, index) => {
                 const personRecords = records.filter(
-                  (record) => record.person === person,
-                )
+                  (record) => record.person?._id === person._id,
+                );
 
                 return (
                   <ScrollReveal
-                    key={person}
+                    key={person._id}
                     delay={Math.min(index * 80, 320)}
                   >
                     <PersonCard
@@ -909,15 +984,17 @@ export default function Settlements() {
                       onViewHistory={setSelectedPerson}
                     />
                   </ScrollReveal>
-                )
+                );
               })}
             </div>
           ) : (
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center">
               <Users size={28} className="mx-auto text-on-surface-variant" />
-
               <p className="text-sm font-medium text-on-surface mt-3">
                 No people added yet
+              </p>
+              <p className="text-sm text-on-surface-variant mt-1">
+                Add a record to create your first person.
               </p>
             </div>
           )}
@@ -932,9 +1009,8 @@ export default function Settlements() {
               <h2 className="text-lg font-semibold text-on-surface">
                 Lending & Borrowing Records
               </h2>
-
               <p className="text-sm text-on-surface-variant mt-1">
-                View and manage all your outstanding records.
+                View all your lending and borrowing records.
               </p>
             </div>
 
@@ -956,17 +1032,17 @@ export default function Settlements() {
 
           {/* Filters */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5">
-            {['All', 'Lent', 'Borrowed', 'Expense'].map((filter) => (
+            {["All", "Lent", "Borrowed"].map((filter) => (
               <button
                 key={filter}
                 onClick={() => setActiveFilter(filter)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
                   activeFilter === filter
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
+                    ? "bg-primary text-on-primary"
+                    : "bg-surface-container text-on-surface-variant hover:text-on-surface"
                 }`}
               >
-                {filter === 'Expense' ? 'Non-recoverable' : filter}
+                {filter}
               </button>
             ))}
           </div>
@@ -975,60 +1051,22 @@ export default function Settlements() {
             <div className="space-y-4">
               {filteredRecords.map((record, index) => (
                 <ScrollReveal
-                  key={record.id}
+                  key={record._id}
                   delay={Math.min(index * 60, 300)}
                 >
-                  {record.type === 'Expense' ? (
-                    <div className="border border-outline-variant rounded-xl p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center">
-                            <CircleDollarSign size={19} />
-                          </div>
-
-                          <div>
-                            <h3 className="text-sm font-semibold text-on-surface">
-                              {record.person}
-                            </h3>
-
-                            <p className="text-xs text-on-surface-variant mt-1">
-                              Non-recoverable payment · {formatDate(record.date)}
-                            </p>
-                          </div>
-                        </div>
-
-                        <p className="text-sm font-semibold text-on-surface">
-                          {formatCurrency(record.amount)}
-                        </p>
-                      </div>
-
-                      {record.note && (
-                        <p className="text-xs text-on-surface-variant mt-3">
-                          Note: {record.note}
-                        </p>
-                      )}
-
-                      <p className="text-xs text-on-surface-variant mt-3">
-                        Recorded as an expense, not as money owed to you.
-                      </p>
-                    </div>
-                  ) : (
-                    <RecordCard
-                      record={record}
-                      onRepay={setSelectedRecord}
-                    />
-                  )}
+                  <RecordCard record={record} onRepay={setSelectedRecord} />
                 </ScrollReveal>
               ))}
             </div>
           ) : (
             <div className="text-center py-12">
-              <HandCoins size={28} className="mx-auto text-on-surface-variant" />
-
+              <HandCoins
+                size={28}
+                className="mx-auto text-on-surface-variant"
+              />
               <h3 className="text-base font-semibold text-on-surface mt-3">
                 No records found
               </h3>
-
               <p className="text-sm text-on-surface-variant mt-1">
                 Try changing your search or filter.
               </p>
@@ -1045,7 +1083,6 @@ export default function Settlements() {
               <h2 className="text-lg font-semibold text-on-surface">
                 Recent Settlements
               </h2>
-
               <p className="text-sm text-on-surface-variant mt-1">
                 Your latest repayment activity
               </p>
@@ -1058,53 +1095,64 @@ export default function Settlements() {
 
           {repayments.length > 0 ? (
             <div className="space-y-4">
-              {repayments.slice(0, 5).map((repayment) => (
-                <div
-                  key={repayment.id}
-                  className="flex items-center justify-between gap-3 border-b border-outline-variant last:border-0 pb-4 last:pb-0"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
-                        repayment.type === 'Received'
-                          ? 'bg-green-100 text-green-600'
-                          : 'bg-orange-100 text-orange-600'
+              {repayments.slice(0, 5).map((repayment) => {
+                const settlement = records.find(
+                  (record) => record._id === repayment.settlement?._id,
+                );
+
+                const isReceived = settlement?.type === "lent";
+
+                return (
+                  <div
+                    key={repayment._id}
+                    className="flex items-center justify-between gap-3 border-b border-outline-variant last:border-0 pb-4 last:pb-0"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
+                          isReceived
+                            ? "bg-green-100 text-green-600"
+                            : "bg-orange-100 text-orange-600"
+                        }`}
+                      >
+                        {isReceived ? (
+                          <ArrowDownLeft size={18} />
+                        ) : (
+                          <ArrowUpRight size={18} />
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-on-surface truncate">
+                          {settlement?.person?.name || "Settlement"}
+                        </p>
+
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          {isReceived ? "Received" : "Paid"} ·{" "}
+                          {formatDate(repayment.date)}
+                        </p>
+
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          Account: {repayment.account?.name || "Unknown"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p
+                      className={`text-sm font-semibold whitespace-nowrap ${
+                        isReceived ? "text-green-600" : "text-orange-600"
                       }`}
                     >
-                      {repayment.type === 'Received' ? (
-                        <ArrowDownLeft size={18} />
-                      ) : (
-                        <ArrowUpRight size={18} />
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-on-surface truncate">
-                        {repayment.person}
-                      </p>
-
-                      <p className="text-xs text-on-surface-variant mt-1">
-                        {repayment.type} · {formatDate(repayment.date)}
-                      </p>
-                    </div>
+                      {isReceived ? "+" : "-"}
+                      {formatCurrency(repayment.amount)}
+                    </p>
                   </div>
-
-                  <p
-                    className={`text-sm font-semibold whitespace-nowrap ${
-                      repayment.type === 'Received'
-                        ? 'text-green-600'
-                        : 'text-orange-600'
-                    }`}
-                  >
-                    {repayment.type === 'Received' ? '+' : '-'}
-                    {formatCurrency(repayment.amount)}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-on-surface-variant text-center py-6">
-              No settlements recorded yet.
+              No repayments recorded yet.
             </p>
           )}
 
@@ -1123,6 +1171,8 @@ export default function Settlements() {
       {/* Add record modal */}
       {showAddModal && (
         <AddRecordModal
+          people={people}
+          accounts={accounts}
           onClose={() => setShowAddModal(false)}
           onSave={handleAddRecord}
         />
@@ -1132,6 +1182,7 @@ export default function Settlements() {
       {selectedRecord && (
         <RepaymentModal
           record={selectedRecord}
+          accounts={accounts}
           onClose={() => setSelectedRecord(null)}
           onSave={handleSaveRepayment}
         />
@@ -1141,7 +1192,7 @@ export default function Settlements() {
       {selectedPerson && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setSelectedPerson('')}
+          onClick={() => setSelectedPerson(null)}
         >
           <div
             className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-surface-container-lowest rounded-2xl shadow-xl p-6"
@@ -1150,7 +1201,7 @@ export default function Settlements() {
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h2 className="text-xl font-semibold text-on-surface">
-                  {selectedPerson}'s History
+                  {selectedPerson.name}'s History
                 </h2>
 
                 <p className="text-sm text-on-surface-variant mt-1">
@@ -1159,7 +1210,7 @@ export default function Settlements() {
               </div>
 
               <button
-                onClick={() => setSelectedPerson('')}
+                onClick={() => setSelectedPerson(null)}
                 className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition"
               >
                 <X size={20} />
@@ -1173,15 +1224,13 @@ export default function Settlements() {
             <div className="space-y-3">
               {personHistory.map((record) => (
                 <div
-                  key={record.id}
+                  key={record._id}
                   className="border border-outline-variant rounded-lg p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium text-on-surface">
-                        {record.type === 'Expense'
-                          ? 'Non-recoverable payment'
-                          : `Money ${record.type.toLowerCase()}`}
+                        Money {record.type}
                       </p>
 
                       <p className="text-xs text-on-surface-variant mt-1">
@@ -1194,18 +1243,16 @@ export default function Settlements() {
                     </p>
                   </div>
 
-                  {record.type !== 'Expense' && (
-                    <div className="flex justify-between text-xs text-on-surface-variant mt-3">
-                      <span>Outstanding</span>
-                      <span className="font-medium text-on-surface">
-                        {formatCurrency(getOutstanding(record))}
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex justify-between text-xs text-on-surface-variant mt-3">
+                    <span>Outstanding</span>
+                    <span className="font-medium text-on-surface">
+                      {formatCurrency(getOutstanding(record))}
+                    </span>
+                  </div>
 
-                  {record.note && (
+                  {record.description && (
                     <p className="text-xs text-on-surface-variant mt-2">
-                      {record.note}
+                      {record.description}
                     </p>
                   )}
                 </div>
@@ -1220,17 +1267,31 @@ export default function Settlements() {
               <div className="space-y-3">
                 {personRepayments.map((repayment) => (
                   <div
-                    key={repayment.id}
+                    key={repayment._id}
                     className="flex items-center justify-between gap-3 border border-outline-variant rounded-lg p-3"
                   >
                     <div>
                       <p className="text-sm font-medium text-on-surface">
-                        {repayment.type}
+                        {records.find(
+                          (record) => record._id === repayment.settlement?._id,
+                        )?.type === "lent"
+                          ? "Received"
+                          : "Paid"}
                       </p>
 
                       <p className="text-xs text-on-surface-variant mt-1">
                         {formatDate(repayment.date)}
                       </p>
+
+                      <p className="text-xs text-on-surface-variant mt-1">
+                        {repayment.account?.name || "Unknown account"}
+                      </p>
+
+                      {repayment.description && (
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          {repayment.description}
+                        </p>
+                      )}
                     </div>
 
                     <p className="text-sm font-semibold text-on-surface">
@@ -1248,5 +1309,5 @@ export default function Settlements() {
         </div>
       )}
     </div>
-  )
+  );
 }

@@ -25,6 +25,46 @@ const userSchema = new mongoose.Schema(
       minlength: 8,
       select: false,
     },
+
+    settings: {
+      currency: {
+        type: String,
+        default: "INR",
+      },
+
+      theme: {
+        type: String,
+        enum: ["light", "dark", "system"],
+        default: "system",
+      },
+
+      notifications: {
+        budgetWarnings: {
+          type: Boolean,
+          default: true,
+        },
+
+        lowBalance: {
+          type: Boolean,
+          default: true,
+        },
+
+        dailySummary: {
+          type: Boolean,
+          default: true,
+        },
+
+        repaymentReminders: {
+          type: Boolean,
+          default: true,
+        },
+
+        recurringPayments: {
+          type: Boolean,
+          default: true,
+        },
+      },
+    },
   },
   {
     timestamps: true,
@@ -40,7 +80,7 @@ userSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Compare entered password with stored password
+// Compare entered password with stored hash
 userSchema.methods.comparePassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };

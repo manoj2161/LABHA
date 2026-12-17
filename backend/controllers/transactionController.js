@@ -2,6 +2,13 @@ import Transaction from "../models/Transaction.js";
 import Account from "../models/Account.js";
 import Category from "../models/Category.js";
 
+import {
+  isValidId,
+  isValidAmount,
+  isValidTransactionType,
+  isValidTransactionDate,
+} from "../utils/transactionValidation.js";
+
 // Create a transaction
 export const createTransaction = async (req, res) => {
   try {
@@ -17,7 +24,7 @@ export const createTransaction = async (req, res) => {
     } = req.body;
 
     // Check required fields
-    if (!type || !amount || !account) {
+    if (!type || amount === undefined || amount === null || !account) {
       return res.status(400).json({
         success: false,
         message: "Type, amount and account are required",
@@ -25,7 +32,7 @@ export const createTransaction = async (req, res) => {
     }
 
     // Validate transaction type
-    if (!["expense", "income", "transfer"].includes(type)) {
+    if (!isValidTransactionType(type)) {
       return res.status(400).json({
         success: false,
         message: "Invalid transaction type",
@@ -33,14 +40,30 @@ export const createTransaction = async (req, res) => {
     }
 
     // Validate amount
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    if (!isValidAmount(amount)) {
       return res.status(400).json({
         success: false,
         message: "Amount must be greater than zero",
       });
     }
 
-    // Check source account
+    // Validate source account ID
+    if (!isValidId(account)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid source account ID",
+      });
+    }
+
+    // Validate date
+    if (!isValidTransactionDate(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction date",
+      });
+    }
+
+    // Find source account belonging to this user
     const sourceAccount = await Account.findOne({
       _id: account,
       user: req.user._id,
@@ -54,7 +77,7 @@ export const createTransaction = async (req, res) => {
       });
     }
 
-    // Validate transfer
+    // Validate transfer accounts
     if (type === "transfer") {
       if (!toAccount) {
         return res.status(400).json({
@@ -63,7 +86,14 @@ export const createTransaction = async (req, res) => {
         });
       }
 
-      if (account === toAccount) {
+      if (!isValidId(toAccount)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid destination account ID",
+        });
+      }
+
+      if (account.toString() === toAccount.toString()) {
         return res.status(400).json({
           success: false,
           message: "Source and destination accounts cannot be the same",
@@ -84,12 +114,19 @@ export const createTransaction = async (req, res) => {
       }
     }
 
-    // Validate expense or income category
+    // Validate category for income or expense
     if (type !== "transfer") {
       if (!category) {
         return res.status(400).json({
           success: false,
           message: "Category is required",
+        });
+      }
+
+      if (!isValidId(category)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid category ID",
         });
       }
 
@@ -108,8 +145,15 @@ export const createTransaction = async (req, res) => {
         });
       }
 
-      // Validate optional subcategory
+      // Validate subcategory if provided
       if (subcategory) {
+        if (!isValidId(subcategory)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid subcategory ID",
+          });
+        }
+
         const selectedSubcategory = await Category.findOne({
           _id: subcategory,
           user: req.user._id,
@@ -136,11 +180,11 @@ export const createTransaction = async (req, res) => {
       toAccount: type === "transfer" ? toAccount : null,
       category: type !== "transfer" ? category : null,
       subcategory: type !== "transfer" ? subcategory || null : null,
-      description,
-      date,
+      description: description || "",
+      date: date || new Date(),
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Transaction created successfully",
       transaction,
@@ -148,7 +192,7 @@ export const createTransaction = async (req, res) => {
   } catch (error) {
     console.error("Create transaction error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while creating transaction",
     });
@@ -166,7 +210,7 @@ export const getTransactions = async (req, res) => {
 
     // Filter by transaction type
     if (type) {
-      if (!["expense", "income", "transfer"].includes(type)) {
+      if (!isValidTransactionType(type)) {
         return res.status(400).json({
           success: false,
           message: "Invalid transaction type",
@@ -178,6 +222,13 @@ export const getTransactions = async (req, res) => {
 
     // Filter by account
     if (account) {
+      if (!isValidId(account)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account ID",
+        });
+      }
+
       filter.$or = [{ account }, { toAccount: account }];
     }
 
@@ -188,7 +239,7 @@ export const getTransactions = async (req, res) => {
       .populate("subcategory", "name type")
       .sort({ date: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: transactions.length,
       transactions,
@@ -196,7 +247,7 @@ export const getTransactions = async (req, res) => {
   } catch (error) {
     console.error("Get transactions error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while fetching transactions",
     });
@@ -206,6 +257,13 @@ export const getTransactions = async (req, res) => {
 // Get a single transaction by ID
 export const getTransactionById = async (req, res) => {
   try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction ID",
+      });
+    }
+
     const transaction = await Transaction.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -222,14 +280,14 @@ export const getTransactionById = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       transaction,
     });
   } catch (error) {
     console.error("Get transaction error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while fetching transaction",
     });
@@ -249,7 +307,15 @@ export const updateTransaction = async (req, res) => {
       date,
     } = req.body;
 
-    // Find transaction belonging to the logged-in user
+    // Validate transaction ID
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction ID",
+      });
+    }
+
+    // Find transaction belonging to this user
     const transaction = await Transaction.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -262,9 +328,9 @@ export const updateTransaction = async (req, res) => {
       });
     }
 
-    // Validate amount
+    // Update amount
     if (amount !== undefined) {
-      if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      if (!isValidAmount(amount)) {
         return res.status(400).json({
           success: false,
           message: "Amount must be greater than zero",
@@ -276,6 +342,13 @@ export const updateTransaction = async (req, res) => {
 
     // Update source account
     if (account !== undefined) {
+      if (!isValidId(account)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid source account ID",
+        });
+      }
+
       const sourceAccount = await Account.findOne({
         _id: account,
         user: req.user._id,
@@ -292,12 +365,27 @@ export const updateTransaction = async (req, res) => {
       transaction.account = account;
     }
 
-    // Update destination account for transfers
+    // Validate transfer destination
     if (transaction.type === "transfer") {
       if (toAccount !== undefined) {
+        if (!isValidId(toAccount)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid destination account ID",
+          });
+        }
+
         transaction.toAccount = toAccount;
       }
 
+      if (!transaction.toAccount) {
+        return res.status(400).json({
+          success: false,
+          message: "Destination account is required",
+        });
+      }
+
+      // Source and destination must be different
       if (transaction.account.toString() === transaction.toAccount.toString()) {
         return res.status(400).json({
           success: false,
@@ -305,6 +393,7 @@ export const updateTransaction = async (req, res) => {
         });
       }
 
+      // Destination must belong to this user and be active
       const destinationAccount = await Account.findOne({
         _id: transaction.toAccount,
         user: req.user._id,
@@ -319,12 +408,20 @@ export const updateTransaction = async (req, res) => {
       }
     }
 
-    // Update category for expense or income
+    // Validate category for income or expense
     if (transaction.type !== "transfer") {
       if (category !== undefined) {
+        if (!isValidId(category)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid category ID",
+          });
+        }
+
         transaction.category = category;
       }
 
+      // Category must belong to this user and match transaction type
       const selectedCategory = await Category.findOne({
         _id: transaction.category,
         user: req.user._id,
@@ -340,11 +437,19 @@ export const updateTransaction = async (req, res) => {
         });
       }
 
+      // Update subcategory
       if (subcategory !== undefined) {
+        if (subcategory && !isValidId(subcategory)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid subcategory ID",
+          });
+        }
+
         transaction.subcategory = subcategory || null;
       }
 
-      // Validate subcategory if selected
+      // Validate selected subcategory
       if (transaction.subcategory) {
         const selectedSubcategory = await Category.findOne({
           _id: transaction.subcategory,
@@ -365,26 +470,31 @@ export const updateTransaction = async (req, res) => {
 
     // Update description
     if (description !== undefined) {
-      transaction.description = description;
+      if (typeof description !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Description must be a string",
+        });
+      }
+
+      transaction.description = description.trim();
     }
 
     // Update date
     if (date !== undefined) {
-      const newDate = new Date(date);
-
-      if (isNaN(newDate.getTime())) {
+      if (!isValidTransactionDate(date)) {
         return res.status(400).json({
           success: false,
           message: "Invalid transaction date",
         });
       }
 
-      transaction.date = newDate;
+      transaction.date = new Date(date);
     }
 
     await transaction.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Transaction updated successfully",
       transaction,
@@ -392,15 +502,25 @@ export const updateTransaction = async (req, res) => {
   } catch (error) {
     console.error("Update transaction error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while updating transaction",
     });
   }
 };
 
+// Delete a transaction
 export const deleteTransaction = async (req, res) => {
   try {
+    // Validate transaction ID
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction ID",
+      });
+    }
+
+    // Find transaction belonging to this user
     const transaction = await Transaction.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -415,14 +535,14 @@ export const deleteTransaction = async (req, res) => {
 
     await transaction.deleteOne();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Transaction deleted successfully",
     });
   } catch (error) {
     console.error("Delete transaction error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong while deleting transaction",
     });

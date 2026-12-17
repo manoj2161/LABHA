@@ -1,67 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Bell,
-  BellRing,
   Check,
-  ChevronRight,
-  Clock,
   Database,
   Download,
-  IndianRupee,
-  Laptop,
   LockKeyhole,
   Moon,
   Palette,
   Save,
   ShieldCheck,
   Sun,
+  Laptop,
   Trash2,
   UserRound,
   X,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext.jsx";
+import api from "../../api/axios.js";
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
-// Notification preferences
-const initialNotifications = [
-  {
-    id: "dailySummary",
-    title: "Daily spending summary",
-    description: "Receive a summary of your daily expenses.",
-    enabled: true,
-  },
-  {
-    id: "budgetWarnings",
-    title: "Budget limit warnings",
-    description: "Get notified when you approach your budget limit.",
-    enabled: true,
-  },
-  {
-    id: "recurringPayments",
-    title: "Upcoming recurring payments",
-    description: "Get reminders before scheduled payments.",
-    enabled: true,
-  },
-  {
-    id: "lentMoney",
-    title: "Expected repayments",
-    description: "Reminders for money you expect to receive.",
-    enabled: true,
-  },
-  {
-    id: "borrowedMoney",
-    title: "Pending repayments",
-    description: "Reminders for money you need to repay.",
-    enabled: true,
-  },
-  {
-    id: "lowBalance",
-    title: "Low account balance",
-    description: "Get notified when an account balance is low.",
-    enabled: true,
-  },
-];
+// Default notification preferences
+const initialNotifications = {
+  dailySummary: true,
+  budgetWarnings: true,
+  recurringPayments: true,
+  repaymentReminders: true,
+  lowBalance: true,
+};
 
 // Reusable section heading
 function SectionHeading({ icon: Icon, title, description }) {
@@ -124,18 +89,16 @@ function SettingsRow({ title, description, children, last = false }) {
 export default function Settings() {
   const { user } = useAuth();
 
-  const [fullName, setFullName] = useState(user?.name || "");
-  const [email, setEmail] = useState(user?.email || "");
-
   const [currency, setCurrency] = useState("INR");
-  const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
-  const [theme, setTheme] = useState("light");
-  const [timeout, setTimeout] = useState("30");
-
+  const [theme, setTheme] = useState("system");
   const [notifications, setNotifications] = useState(initialNotifications);
-  const [browserNotifications, setBrowserNotifications] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
@@ -143,90 +106,95 @@ export default function Settings() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Update individual notification preferences
+  const [deletePassword, setDeletePassword] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const [modalError, setModalError] = useState("");
+
+  // Fetch settings from backend
+  useEffect(() => {
+    async function fetchSettings() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await api.get("/settings");
+
+        const settings = response.data.settings;
+
+        setCurrency(settings?.currency || "INR");
+        setTheme(settings?.theme || "system");
+
+        setNotifications({
+          ...initialNotifications,
+          ...settings?.notifications,
+        });
+      } catch (error) {
+        setError(
+          error.response?.data?.message || "Unable to load your settings.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchSettings();
+  }, []);
+
+  // Update individual notification preference
   function updateNotification(id, enabled) {
-    setNotifications((previous) =>
-      previous.map((item) => (item.id === id ? { ...item, enabled } : item)),
-    );
+    setNotifications((previous) => ({
+      ...previous,
+      [id]: enabled,
+    }));
   }
 
-  // Save frontend preferences
-  function handleSave() {
-    const preferences = {
-      fullName,
-      email,
-      currency,
-      dateFormat,
-      theme,
-      timeout,
-      notifications,
-      browserNotifications,
-    };
-
-    localStorage.setItem("labha-settings", JSON.stringify(preferences));
-
-    setSaved(true);
-
-    setTimeout(() => {
+  // Save settings to backend
+  async function handleSave() {
+    try {
+      setSaving(true);
+      setError("");
+      setSuccessMessage("");
       setSaved(false);
-    }, 2500);
+
+      const response = await api.put("/settings", {
+        currency,
+        theme,
+        notifications,
+      });
+
+      const settings = response.data.settings;
+
+      setCurrency(settings.currency);
+      setTheme(settings.theme);
+      setNotifications({
+        ...initialNotifications,
+        ...settings.notifications,
+      });
+
+      setSaved(true);
+      setSuccessMessage("Settings saved successfully.");
+
+      setTimeout(() => {
+        setSaved(false);
+        setSuccessMessage("");
+      }, 2500);
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to save your settings.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
-  // Request browser notification permission
-  async function handleBrowserNotifications(enabled) {
-    if (!enabled) {
-      setBrowserNotifications(false);
-      return;
-    }
-
-    if (!("Notification" in window)) {
-      alert("Your browser does not support notifications.");
-      return;
-    }
-
-    const permission = await Notification.requestPermission();
-
-    if (permission === "granted") {
-      setBrowserNotifications(true);
-    } else {
-      setBrowserNotifications(false);
-      alert("Browser notification permission was not granted.");
-    }
-  }
-
-  // Change password placeholder
-  function handlePasswordChange(event) {
-    event.preventDefault();
-
-    if (newPassword.length < 8) {
-      alert("Your new password must contain at least 8 characters.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      alert("New password and confirm password do not match.");
-      return;
-    }
-
-    alert("Password change will be connected to the backend later.");
-
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setShowPasswordModal(false);
-  }
-
-  // Download current settings as JSON
+  // Download settings as JSON
   function downloadSettings() {
     const preferences = {
-      fullName,
-      email,
       currency,
-      dateFormat,
       theme,
-      timeout,
       notifications,
-      browserNotifications,
     };
 
     const blob = new Blob([JSON.stringify(preferences, null, 2)], {
@@ -243,6 +211,117 @@ export default function Settings() {
     URL.revokeObjectURL(url);
   }
 
+  // Download complete financial backup
+  async function downloadBackup() {
+    try {
+      setError("");
+
+      const response = await api.get("/backup");
+
+      const backup = response.data.backup;
+
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: "application/json",
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "labha-complete-backup.json";
+      link.click();
+
+      URL.revokeObjectURL(url);
+
+      setSuccessMessage("Backup downloaded successfully.");
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to download your backup.",
+      );
+    }
+  }
+
+  // Change account password
+  async function handlePasswordChange(event) {
+    event.preventDefault();
+
+    setModalError("");
+
+    if (newPassword.length < 8) {
+      setModalError("New password must contain at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setModalError("New password and confirm password do not match.");
+      return;
+    }
+
+    try {
+      setPasswordLoading(true);
+
+      const response = await api.put("/password/change", {
+        currentPassword,
+        newPassword,
+      });
+
+      setShowPasswordModal(false);
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+
+      setSuccessMessage(
+        response.data.message || "Password changed successfully.",
+      );
+    } catch (error) {
+      setModalError(
+        error.response?.data?.message || "Unable to change your password.",
+      );
+    } finally {
+      setPasswordLoading(false);
+    }
+  }
+
+  // Permanently delete account
+  async function handleDeleteAccount(event) {
+    event.preventDefault();
+
+    setModalError("");
+
+    if (!deletePassword) {
+      setModalError("Please enter your password.");
+      return;
+    }
+
+    try {
+      setDeleteLoading(true);
+
+      await api.delete("/account-deletion", {
+        data: {
+          password: deletePassword,
+        },
+      });
+
+      // Reload the application after the backend clears the cookie.
+      window.location.href = "/auth?mode=login";
+    } catch (error) {
+      setModalError(
+        error.response?.data?.message || "Unable to delete your account.",
+      );
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="py-20 text-center text-sm text-on-surface-variant">
+        Loading settings...
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 pb-8">
       {/* Page heading */}
@@ -257,71 +336,56 @@ export default function Settings() {
           </div>
 
           <button
+            type="button"
             onClick={handleSave}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95 disabled:opacity-60"
           >
             {saved ? <Check size={17} /> : <Save size={17} />}
-            {saved ? "Saved" : "Save Changes"}
+            {saving ? "Saving..." : saved ? "Saved" : "Save Changes"}
           </button>
         </div>
       </ScrollReveal>
 
-      {/* Profile settings */}
+      {/* Error and success messages */}
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 text-red-600 text-sm">
+          {error}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="p-3 rounded-lg bg-green-50 text-green-700 text-sm">
+          {successMessage}
+        </div>
+      )}
+
+      {/* Profile information */}
       <ScrollReveal delay={100}>
         <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
           <SectionHeading
             icon={UserRound}
             title="Profile Information"
-            description="Manage your personal account information."
+            description="Your registered account information."
           />
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-2xl font-semibold">
-              {(fullName || "U").charAt(0).toUpperCase()}
+              {(user?.name || "U").charAt(0).toUpperCase()}
             </div>
 
             <div>
               <p className="text-base font-semibold text-on-surface">
-                {fullName || "Your Name"}
+                {user?.name || "Your Name"}
               </p>
 
               <p className="text-sm text-on-surface-variant mt-1">
-                {email || "Your email address"}
+                {user?.email || "Your email address"}
               </p>
 
               <p className="text-xs text-on-surface-variant mt-2">
-                Profile picture support can be added later.
+                Profile editing is not currently supported.
               </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-on-surface-variant mb-2">
-                Full Name
-              </label>
-
-              <input
-                type="text"
-                value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
-                placeholder="Enter your name"
-                className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-on-surface-variant mb-2">
-                Email Address
-              </label>
-
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="Enter your email"
-                className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
-              />
             </div>
           </div>
         </section>
@@ -339,8 +403,9 @@ export default function Settings() {
           <SettingsRow
             title="Theme"
             description="Choose your preferred application appearance."
+            last
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {[
                 { value: "light", label: "Light", icon: Sun },
                 { value: "dark", label: "Dark", icon: Moon },
@@ -352,6 +417,7 @@ export default function Settings() {
                 return (
                   <button
                     key={item.value}
+                    type="button"
                     onClick={() => setTheme(item.value)}
                     className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition ${
                       active
@@ -370,6 +436,7 @@ export default function Settings() {
           <SettingsRow
             title="Currency"
             description="Default currency used throughout LABHA."
+            last
           >
             <select
               value={currency}
@@ -380,22 +447,8 @@ export default function Settings() {
               <option value="USD">USD - US Dollar ($)</option>
               <option value="EUR">EUR - Euro (€)</option>
               <option value="GBP">GBP - British Pound (£)</option>
-            </select>
-          </SettingsRow>
-
-          <SettingsRow
-            title="Date Format"
-            description="Choose how dates appear in the application."
-            last
-          >
-            <select
-              value={dateFormat}
-              onChange={(event) => setDateFormat(event.target.value)}
-              className="w-full sm:w-48 px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
-            >
-              <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-              <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+              <option value="CAD">CAD - Canadian Dollar ($)</option>
+              <option value="AUD">AUD - Australian Dollar ($)</option>
             </select>
           </SettingsRow>
         </section>
@@ -405,44 +458,50 @@ export default function Settings() {
       <ScrollReveal delay={200}>
         <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
           <SectionHeading
-            icon={BellRing}
+            icon={ShieldCheck}
             title="Notifications"
             description="Choose which financial alerts you want to receive."
           />
 
-          <SettingsRow
-            title="Browser Notifications"
-            description="Allow LABHA to send notifications through your browser."
-          >
-            <Toggle
-              enabled={browserNotifications}
-              onChange={handleBrowserNotifications}
-            />
-          </SettingsRow>
-
-          <div className="mt-4">
-            <h3 className="text-sm font-semibold text-on-surface mb-1">
-              Notification Types
-            </h3>
-
-            <p className="text-xs text-on-surface-variant mb-2">
-              Manage individual financial notifications.
-            </p>
-
-            {notifications.map((item, index) => (
-              <SettingsRow
-                key={item.id}
-                title={item.title}
-                description={item.description}
-                last={index === notifications.length - 1}
-              >
-                <Toggle
-                  enabled={item.enabled}
-                  onChange={(value) => updateNotification(item.id, value)}
-                />
-              </SettingsRow>
-            ))}
-          </div>
+          {[
+            {
+              id: "dailySummary",
+              title: "Daily spending summary",
+              description: "Receive a summary of your daily expenses.",
+            },
+            {
+              id: "budgetWarnings",
+              title: "Budget limit warnings",
+              description: "Get notified when you approach your budget limit.",
+            },
+            {
+              id: "recurringPayments",
+              title: "Upcoming recurring payments",
+              description: "Get reminders before scheduled payments.",
+            },
+            {
+              id: "repaymentReminders",
+              title: "Repayment reminders",
+              description: "Get reminders about pending repayments.",
+            },
+            {
+              id: "lowBalance",
+              title: "Low account balance",
+              description: "Get notified when an account balance is low.",
+            },
+          ].map((item, index, array) => (
+            <SettingsRow
+              key={item.id}
+              title={item.title}
+              description={item.description}
+              last={index === array.length - 1}
+            >
+              <Toggle
+                enabled={notifications[item.id]}
+                onChange={(value) => updateNotification(item.id, value)}
+              />
+            </SettingsRow>
+          ))}
         </section>
       </ScrollReveal>
 
@@ -452,38 +511,25 @@ export default function Settings() {
           <SectionHeading
             icon={ShieldCheck}
             title="Security & Privacy"
-            description="Manage your account security preferences."
+            description="Manage your account security."
           />
 
           <SettingsRow
             title="Change Password"
             description="Update your account password."
+            last
           >
             <button
-              onClick={() => setShowPasswordModal(true)}
+              type="button"
+              onClick={() => {
+                setModalError("");
+                setShowPasswordModal(true);
+              }}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
             >
               <LockKeyhole size={15} />
               Change Password
             </button>
-          </SettingsRow>
-
-          <SettingsRow
-            title="Automatic Logout"
-            description="Automatically log out after a period of inactivity."
-            last
-          >
-            <select
-              value={timeout}
-              onChange={(event) => setTimeout(event.target.value)}
-              className="w-full sm:w-48 px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
-            >
-              <option value="15">15 minutes</option>
-              <option value="30">30 minutes</option>
-              <option value="60">1 hour</option>
-              <option value="120">2 hours</option>
-              <option value="0">Never</option>
-            </select>
           </SettingsRow>
         </section>
       </ScrollReveal>
@@ -499,9 +545,10 @@ export default function Settings() {
 
           <SettingsRow
             title="Download Settings"
-            description="Download a copy of your current application preferences."
+            description="Download your current application preferences."
           >
             <button
+              type="button"
               onClick={downloadSettings}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
             >
@@ -512,14 +559,11 @@ export default function Settings() {
 
           <SettingsRow
             title="Complete Data Backup"
-            description="Download a backup of your accounts, transactions, budgets and other records."
+            description="Download your accounts, transactions, budgets and other records."
           >
             <button
-              onClick={() =>
-                alert(
-                  "Complete financial backup will be connected to the backend later.",
-                )
-              }
+              type="button"
+              onClick={downloadBackup}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
             >
               <Database size={15} />
@@ -529,19 +573,16 @@ export default function Settings() {
 
           <SettingsRow
             title="Restore Backup"
-            description="Restore your financial records from a previous backup."
+            description="Backup restoration is not currently supported."
             last
           >
             <button
-              onClick={() =>
-                alert(
-                  "Backup restoration will be implemented with backend validation.",
-                )
-              }
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
+              type="button"
+              disabled
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-outline-variant text-sm text-on-surface-variant opacity-50 cursor-not-allowed"
             >
               <Download size={15} />
-              Restore
+              Restore Unavailable
             </button>
           </SettingsRow>
         </section>
@@ -578,7 +619,11 @@ export default function Settings() {
             </div>
 
             <button
-              onClick={() => setShowDeleteModal(true)}
+              type="button"
+              onClick={() => {
+                setModalError("");
+                setShowDeleteModal(true);
+              }}
               className="px-4 py-2.5 rounded-lg border border-red-300 text-red-600 text-sm font-medium hover:bg-red-50 transition"
             >
               Delete Account
@@ -590,11 +635,13 @@ export default function Settings() {
       {/* Save button */}
       <div className="flex justify-end">
         <button
+          type="button"
           onClick={handleSave}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95"
+          disabled={saving}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95 disabled:opacity-60"
         >
           {saved ? <Check size={17} /> : <Save size={17} />}
-          {saved ? "Changes Saved" : "Save All Changes"}
+          {saving ? "Saving..." : saved ? "Changes Saved" : "Save All Changes"}
         </button>
       </div>
 
@@ -614,6 +661,7 @@ export default function Settings() {
               </div>
 
               <button
+                type="button"
                 onClick={() => setShowPasswordModal(false)}
                 className="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant"
               >
@@ -654,11 +702,16 @@ export default function Settings() {
                 </div>
               ))}
 
+              {modalError && (
+                <p className="text-sm text-red-600">{modalError}</p>
+              )}
+
               <button
                 type="submit"
-                className="w-full py-3 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition"
+                disabled={passwordLoading}
+                className="w-full py-3 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
               >
-                Update Password
+                {passwordLoading ? "Updating..." : "Update Password"}
               </button>
             </form>
           </div>
@@ -678,31 +731,50 @@ export default function Settings() {
             </h2>
 
             <p className="text-sm text-on-surface-variant mt-2 leading-6">
-              This action would permanently remove your account and financial
-              records. This confirmation is only a frontend demonstration;
-              account deletion is not connected yet.
+              This permanently deletes your account and all associated financial
+              records. This action cannot be undone.
             </p>
 
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
-              >
-                Cancel
-              </button>
+            <form onSubmit={handleDeleteAccount}>
+              <label className="block text-xs font-medium text-on-surface-variant mt-5 mb-2">
+                Enter your password to confirm
+              </label>
 
-              <button
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  alert(
-                    "Account deletion will be connected to the backend later.",
-                  );
-                }}
-                className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition"
-              >
-                Continue
-              </button>
-            </div>
+              <input
+                type="password"
+                required
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+                placeholder="Your current password"
+                className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-sm text-on-surface outline-none focus:border-primary"
+              />
+
+              {modalError && (
+                <p className="text-sm text-red-600 mt-3">{modalError}</p>
+              )}
+
+              <div className="flex gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeleteModal(false);
+                    setDeletePassword("");
+                    setModalError("");
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant text-sm text-on-surface hover:bg-surface-container transition"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={deleteLoading}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition disabled:opacity-60"
+                >
+                  {deleteLoading ? "Deleting..." : "Delete Permanently"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

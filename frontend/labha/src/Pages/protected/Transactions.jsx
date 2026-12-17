@@ -2,104 +2,26 @@ import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Car,
   ChevronDown,
-  Coffee,
   Filter,
   Plus,
   Search,
   ShoppingBag,
-  Utensils,
   Wallet,
-  Zap,
 } from "lucide-react";
 
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 import AddTransactionModal from "../../components/transactions/AddTransactionModal.jsx";
-
-// Demo transactions
-const initialTransactions = [
-  {
-    id: 1,
-    title: "Monthly Salary",
-    category: "Salary",
-    account: "HDFC Bank",
-    date: "2026-12-16",
-    amount: 35000,
-    type: "income",
-    icon: Wallet,
-  },
-  {
-    id: 2,
-    title: "Grocery Shopping",
-    category: "Groceries",
-    account: "Cash",
-    date: "2026-12-16",
-    amount: 1250,
-    type: "expense",
-    icon: ShoppingBag,
-  },
-  {
-    id: 3,
-    title: "Electricity Bill",
-    category: "Utilities",
-    account: "HDFC Bank",
-    date: "2026-12-15",
-    amount: 1800,
-    type: "expense",
-    icon: Zap,
-  },
-  {
-    id: 4,
-    title: "Restaurant",
-    category: "Food & Dining",
-    account: "UPI Wallet",
-    date: "2026-12-15",
-    amount: 650,
-    type: "expense",
-    icon: Utensils,
-  },
-  {
-    id: 5,
-    title: "Cab Booking",
-    category: "Transportation",
-    account: "UPI Wallet",
-    date: "2026-12-14",
-    amount: 350,
-    type: "expense",
-    icon: Car,
-  },
-  {
-    id: 6,
-    title: "Coffee",
-    category: "Food & Dining",
-    account: "Cash",
-    date: "2026-12-13",
-    amount: 120,
-    type: "expense",
-    icon: Coffee,
-  },
-];
-
-const categories = [
-  "Salary",
-  "Groceries",
-  "Food & Dining",
-  "Transportation",
-  "Utilities",
-  "Shopping",
-  "Entertainment",
-  "Other",
-];
+import api from "../../api/axios";
 
 // Currency formatter
 function formatCurrency(amount) {
-  return `₹${Number(amount).toLocaleString("en-IN")}`;
+  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 }
 
 // Date formatter
 function formatDate(date) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+  return new Date(date).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -131,7 +53,21 @@ function SummaryCard({ title, amount, description, icon: Icon, color }) {
 
 // Transaction row
 function TransactionRow({ transaction }) {
-  const Icon = transaction.icon || ShoppingBag;
+  const Icon = transaction.type === "income" ? Wallet : ShoppingBag;
+
+  const title =
+    transaction.description?.split(" - ")[0] ||
+    transaction.category?.name ||
+    "Transaction";
+
+  const categoryName = transaction.category?.name || "Transfer";
+
+  const accountName =
+    transaction.type === "transfer"
+      ? `${transaction.account?.name || "Account"} → ${
+          transaction.toAccount?.name || "Account"
+        }`
+      : transaction.account?.name || "Unknown Account";
 
   return (
     <div className="flex items-center justify-between gap-3 py-4 border-b border-outline-variant last:border-0 hover:bg-surface-container-low transition-colors duration-200 px-2 rounded-lg">
@@ -148,11 +84,11 @@ function TransactionRow({ transaction }) {
 
         <div className="min-w-0">
           <p className="text-sm font-medium text-on-surface truncate">
-            {transaction.title}
+            {title}
           </p>
 
-          <p className="text-xs text-on-surface-variant mt-1">
-            {transaction.category} · {transaction.account}
+          <p className="text-xs text-on-surface-variant mt-1 truncate">
+            {categoryName} · {accountName}
           </p>
         </div>
       </div>
@@ -177,90 +113,82 @@ function TransactionRow({ transaction }) {
 
 // Transactions page
 export default function Transactions() {
-  const [transactions, setTransactions] = useState(initialTransactions);
+  const [transactions, setTransactions] = useState([]);
+  const [categories, setCategories] = useState([]);
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+
   const [showModal, setShowModal] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Listen for transactions added through the header.
+  // Fetch transactions and categories from the backend.
+  async function fetchTransactions() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const [transactionResponse, categoryResponse] = await Promise.all([
+        api.get("/transactions"),
+        api.get("/categories"),
+      ]);
+
+      setTransactions(transactionResponse.data.transactions || []);
+      setCategories(categoryResponse.data.categories || []);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to load transactions. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load data when the page opens.
   useEffect(() => {
-    const pending = JSON.parse(
-      localStorage.getItem("labha-pending-transactions") || "[]",
-    );
-
-    if (pending.length > 0) {
-      const formatted = pending.map((item) => ({
-        ...item,
-        icon: item.type === "income" ? Wallet : ShoppingBag,
-      }));
-
-      setTransactions((previous) => {
-        const existingIds = new Set(previous.map((item) => item.id));
-        const newItems = formatted.filter((item) => !existingIds.has(item.id));
-
-        return [...newItems, ...previous];
-      });
-
-      localStorage.removeItem("labha-pending-transactions");
-    }
-
-    function handleHeaderTransaction(event) {
-      const transaction = {
-        ...event.detail,
-        icon: event.detail.type === "income" ? Wallet : ShoppingBag,
-      };
-
-      setTransactions((previous) => [transaction, ...previous]);
-
-      const pending = JSON.parse(
-        localStorage.getItem("labha-pending-transactions") || "[]",
-      );
-
-      localStorage.setItem(
-        "labha-pending-transactions",
-        JSON.stringify(pending.filter((item) => item.id !== transaction.id)),
-      );
-    }
-
-    window.addEventListener("labha:transaction-added", handleHeaderTransaction);
-
-    return () => {
-      window.removeEventListener(
-        "labha:transaction-added",
-        handleHeaderTransaction,
-      );
-    };
+    fetchTransactions();
   }, []);
 
-  // Calculate summary
+  // Calculate summary.
   const totalIncome = transactions
     .filter((item) => item.type === "income")
-    .reduce((sum, item) => sum + item.amount, 0);
+    .reduce((sum, item) => sum + Number(item.amount), 0);
 
   const totalExpenses = transactions
     .filter((item) => item.type === "expense")
-    .reduce((sum, item) => sum + item.amount, 0);
+    .reduce((sum, item) => sum + Number(item.amount), 0);
 
   const netBalance = totalIncome - totalExpenses;
 
-  // Search and filters
+  // Search and filters.
   const filteredTransactions = transactions.filter((item) => {
+    const title = item.description || "";
+    const category = item.category?.name || "";
+    const account = item.account?.name || "";
+    const subcategory = item.subcategory?.name || "";
+
+    const searchText = search.toLowerCase();
+
     const matchesSearch =
-      item.title.toLowerCase().includes(search.toLowerCase()) ||
-      item.category.toLowerCase().includes(search.toLowerCase());
+      title.toLowerCase().includes(searchText) ||
+      category.toLowerCase().includes(searchText) ||
+      subcategory.toLowerCase().includes(searchText) ||
+      account.toLowerCase().includes(searchText);
 
     const matchesType = typeFilter === "all" || item.type === typeFilter;
 
     const matchesCategory =
-      categoryFilter === "all" || item.category === categoryFilter;
+      categoryFilter === "all" || item.category?._id === categoryFilter;
 
     return matchesSearch && matchesType && matchesCategory;
   });
 
-  // Add transaction from the Transactions page modal.
-  function handleAddTransaction(transaction) {
-    setTransactions((previous) => [transaction, ...previous]);
+  // Refresh the list after a transaction is created.
+  async function handleAddTransaction() {
+    await fetchTransactions();
   }
 
   return (
@@ -366,6 +294,7 @@ export default function Transactions() {
                   <option value="all">All Types</option>
                   <option value="income">Income</option>
                   <option value="expense">Expenses</option>
+                  <option value="transfer">Transfers</option>
                 </select>
 
                 <ChevronDown
@@ -384,8 +313,8 @@ export default function Transactions() {
                   <option value="all">All Categories</option>
 
                   {categories.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
+                    <option key={item._id} value={item._id}>
+                      {item.name}
                     </option>
                   ))}
                 </select>
@@ -398,37 +327,64 @@ export default function Transactions() {
             </div>
           </div>
 
+          {/* Loading */}
+          {loading && (
+            <div className="py-12 text-center">
+              <p className="text-sm text-on-surface-variant">
+                Loading transactions...
+              </p>
+            </div>
+          )}
+
+          {/* Error */}
+          {!loading && error && (
+            <div className="py-12 text-center">
+              <p className="font-medium text-red-600">{error}</p>
+
+              <button
+                onClick={fetchTransactions}
+                className="mt-4 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+
           {/* Transaction rows */}
-          <div>
-            {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((transaction, index) => (
-                <ScrollReveal
-                  key={transaction.id}
-                  delay={Math.min(index * 60, 300)}
-                >
-                  <TransactionRow transaction={transaction} />
-                </ScrollReveal>
-              ))
-            ) : (
-              <div className="py-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center mx-auto mb-3">
-                  <Search size={21} className="text-on-surface-variant" />
+          {!loading && !error && (
+            <div>
+              {filteredTransactions.length > 0 ? (
+                filteredTransactions.map((transaction, index) => (
+                  <ScrollReveal
+                    key={transaction._id}
+                    delay={Math.min(index * 60, 300)}
+                  >
+                    <TransactionRow transaction={transaction} />
+                  </ScrollReveal>
+                ))
+              ) : (
+                <div className="py-12 text-center">
+                  <div className="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center mx-auto mb-3">
+                    <Search size={21} className="text-on-surface-variant" />
+                  </div>
+
+                  <p className="font-medium text-on-surface">
+                    No transactions found
+                  </p>
+
+                  <p className="text-sm text-on-surface-variant mt-1">
+                    {transactions.length === 0
+                      ? "Add your first transaction to get started."
+                      : "Try changing your search or filters."}
+                  </p>
                 </div>
-
-                <p className="font-medium text-on-surface">
-                  No transactions found
-                </p>
-
-                <p className="text-sm text-on-surface-variant mt-1">
-                  Try changing your search or filters.
-                </p>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </section>
       </ScrollReveal>
 
-      {/* Shared Add Transaction Modal */}
+      {/* Add Transaction Modal */}
       {showModal && (
         <AddTransactionModal
           onClose={() => setShowModal(false)}

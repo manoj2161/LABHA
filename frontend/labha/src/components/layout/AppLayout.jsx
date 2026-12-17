@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -14,11 +14,13 @@ import {
   Wallet,
   AlertTriangle,
   CalendarClock,
+  Tags,
 } from "lucide-react";
 
 import Logo from "../common/Logo.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AddTransactionModal from "../transactions/AddTransactionModal.jsx";
+import api from "../../api/axios.js";
 
 const TABS = [
   {
@@ -40,6 +42,12 @@ const TABS = [
     icon: Landmark,
   },
   {
+    to: "/categories",
+    label: "Categories",
+    mobileLabel: "Categories",
+    icon: Tags,
+  },
+  {
     to: "/budgets",
     label: "Budgets",
     mobileLabel: "Budgets",
@@ -55,40 +63,30 @@ const TABS = [
   { to: "/settings", label: "Settings" },
 ];
 
-const initialNotifications = [
-  {
-    id: 1,
-    title: "Budget warning",
-    message: "You have used 85% of your Food & Dining budget.",
-    time: "10 minutes ago",
-    type: "budget",
-    read: false,
-  },
-  {
-    id: 2,
-    title: "Upcoming payment",
-    message: "Your electricity bill payment is due soon.",
-    time: "2 hours ago",
-    type: "payment",
-    read: false,
-  },
-  {
-    id: 3,
-    title: "Transaction recorded",
-    message: "Your recent transaction was added successfully.",
-    time: "Yesterday",
-    type: "transaction",
-    read: true,
-  },
-  {
-    id: 4,
-    title: "Low balance alert",
-    message: "Your Cash account balance is getting low.",
-    time: "Yesterday",
-    type: "warning",
-    read: true,
-  },
-];
+// Convert a date into a readable relative time.
+function getRelativeTime(date) {
+  if (!date) return "";
+
+  const difference = Date.now() - new Date(date).getTime();
+
+  if (Number.isNaN(difference)) return "";
+
+  const minutes = Math.floor(difference / 60000);
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minutes ago`;
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) return `${hours} hours ago`;
+
+  const days = Math.floor(hours / 24);
+
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+
+  return new Date(date).toLocaleDateString("en-IN");
+}
 
 function UserMenu() {
   const { user, logout } = useAuth();
@@ -156,25 +154,68 @@ function UserMenu() {
   );
 }
 
-function NotificationPanel({ notifications, setNotifications, onClose }) {
-  const unreadCount = notifications.filter((item) => !item.read).length;
+function NotificationPanel({
+  notifications,
+  setNotifications,
+  onClose,
+  loading,
+  error,
+  onRetry,
+}) {
+  const [updating, setUpdating] = useState(false);
 
-  function markAllAsRead() {
-    setNotifications((previous) =>
-      previous.map((item) => ({ ...item, read: true })),
-    );
+  const unreadCount = notifications.filter((item) => !item.isRead).length;
+
+  async function markAllAsRead() {
+    try {
+      setUpdating(true);
+
+      await api.patch("/notifications/read-all");
+
+      setNotifications((previous) =>
+        previous.map((item) => ({
+          ...item,
+          isRead: true,
+        })),
+      );
+    } catch (error) {
+      console.error("Marking notifications as read failed:", error);
+    } finally {
+      setUpdating(false);
+    }
   }
 
-  function markAsRead(id) {
-    setNotifications((previous) =>
-      previous.map((item) => (item.id === id ? { ...item, read: true } : item)),
-    );
+  async function markAsRead(id) {
+    const notification = notifications.find((item) => item._id === id);
+
+    if (!notification || notification.isRead) return;
+
+    try {
+      await api.patch(`/notifications/${id}/read`);
+
+      setNotifications((previous) =>
+        previous.map((item) =>
+          item._id === id ? { ...item, isRead: true } : item,
+        ),
+      );
+    } catch (error) {
+      console.error("Marking notification as read failed:", error);
+    }
   }
 
   function getNotificationIcon(type) {
-    if (type === "budget") return AlertTriangle;
-    if (type === "payment") return CalendarClock;
-    if (type === "transaction") return Wallet;
+    if (type === "budget_warning" || type === "budget_exceeded") {
+      return AlertTriangle;
+    }
+
+    if (type === "recurring_payment" || type === "repayment_reminder") {
+      return CalendarClock;
+    }
+
+    if (type === "daily_summary") {
+      return Wallet;
+    }
+
     return AlertTriangle;
   }
 
@@ -183,6 +224,7 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant">
         <div>
           <h2 className="font-semibold text-base">Notifications</h2>
+
           <p className="text-xs text-on-surface-variant mt-0.5">
             {unreadCount > 0
               ? `${unreadCount} unread notifications`
@@ -203,25 +245,41 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
         <div className="flex justify-end px-4 py-2 border-b border-outline-variant">
           <button
             onClick={markAllAsRead}
-            className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-75"
+            disabled={updating}
+            className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-75 disabled:opacity-50"
           >
             <CheckCheck size={15} />
-            Mark all as read
+            {updating ? "Updating..." : "Mark all as read"}
           </button>
         </div>
       )}
 
       <div className="max-h-[420px] overflow-y-auto">
-        {notifications.length > 0 ? (
+        {loading ? (
+          <p className="py-10 text-center text-sm text-on-surface-variant">
+            Loading notifications...
+          </p>
+        ) : error ? (
+          <div className="py-8 px-4 text-center">
+            <p className="text-sm text-error">{error}</p>
+
+            <button
+              onClick={onRetry}
+              className="mt-3 text-sm font-medium text-primary"
+            >
+              Try again
+            </button>
+          </div>
+        ) : notifications.length > 0 ? (
           notifications.map((item) => {
             const Icon = getNotificationIcon(item.type);
 
             return (
               <button
-                key={item.id}
-                onClick={() => markAsRead(item.id)}
+                key={item._id}
+                onClick={() => markAsRead(item._id)}
                 className={`w-full text-left flex gap-3 px-4 py-3 border-b border-outline-variant last:border-0 hover:bg-surface-container transition-colors ${
-                  !item.read ? "bg-primary/5" : ""
+                  !item.isRead ? "bg-primary/5" : ""
                 }`}
               >
                 <div className="w-9 h-9 shrink-0 rounded-full bg-primary-container text-primary flex items-center justify-center">
@@ -232,7 +290,7 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium">{item.title}</p>
 
-                    {!item.read && (
+                    {!item.isRead && (
                       <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
                     )}
                   </div>
@@ -242,7 +300,7 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
                   </p>
 
                   <p className="text-[11px] text-on-surface-variant mt-2">
-                    {item.time}
+                    {getRelativeTime(item.createdAt)}
                   </p>
                 </div>
               </button>
@@ -251,7 +309,9 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
         ) : (
           <div className="py-10 text-center">
             <Bell size={25} className="mx-auto text-on-surface-variant mb-2" />
+
             <p className="text-sm font-medium">No notifications</p>
+
             <p className="text-xs text-on-surface-variant mt-1">
               New updates will appear here.
             </p>
@@ -271,31 +331,73 @@ function NotificationPanel({ notifications, setNotifications, onClose }) {
 export default function AppLayout() {
   const [showTransactionModal, setShowTransactionModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState(initialNotifications);
 
-  const totalBalance = 32450;
+  const [totalBalance, setTotalBalance] = useState(null);
+  const [balanceError, setBalanceError] = useState(false);
 
-  const formattedBalance = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(totalBalance);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState("");
 
-  function handleAddTransaction(transaction) {
-    const pending = JSON.parse(
-      localStorage.getItem("labha-pending-transactions") || "[]",
-    );
+  // Fetch the real total balance from all accounts.
+  async function fetchDashboard() {
+    try {
+      setBalanceError(false);
 
-    localStorage.setItem(
-      "labha-pending-transactions",
-      JSON.stringify([...pending, transaction]),
-    );
+      const response = await api.get("/accounts");
 
-    window.dispatchEvent(
-      new CustomEvent("labha:transaction-added", {
-        detail: transaction,
-      }),
-    );
+      const accounts = response.data.accounts;
+
+      const total = accounts.reduce(
+        (sum, account) => sum + Number(account.currentBalance || 0),
+        0,
+      );
+
+      setTotalBalance(total);
+    } catch (error) {
+      console.error("Fetching total balance failed:", error);
+      setBalanceError(true);
+    }
+  }
+
+  // Fetch the user's real notifications.
+  async function fetchNotifications() {
+    try {
+      setNotificationsLoading(true);
+      setNotificationsError("");
+
+      const response = await api.get("/notifications");
+
+      setNotifications(response.data.notifications);
+    } catch (error) {
+      console.error("Fetching notifications failed:", error);
+
+      setNotificationsError("Unable to load notifications.");
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }
+
+  // Fetch balance and notifications when the layout loads.
+  useEffect(() => {
+    fetchDashboard();
+    fetchNotifications();
+  }, []);
+
+  const formattedBalance =
+    totalBalance === null
+      ? balanceError
+        ? "Unavailable"
+        : "Loading..."
+      : new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency: "INR",
+          maximumFractionDigits: 0,
+        }).format(totalBalance);
+
+  // Refresh the balance after adding a transaction.
+  function handleAddTransaction() {
+    fetchDashboard();
   }
 
   return (
@@ -339,7 +441,7 @@ export default function AppLayout() {
                 >
                   <Bell size={18} />
 
-                  {notifications.some((item) => !item.read) && (
+                  {notifications.some((item) => !item.isRead) && (
                     <span className="w-2 h-2 rounded-full bg-primary-container absolute top-1 right-1" />
                   )}
                 </button>
@@ -348,6 +450,9 @@ export default function AppLayout() {
                   <NotificationPanel
                     notifications={notifications}
                     setNotifications={setNotifications}
+                    loading={notificationsLoading}
+                    error={notificationsError}
+                    onRetry={fetchNotifications}
                     onClose={() => setShowNotifications(false)}
                   />
                 )}

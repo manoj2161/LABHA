@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -11,340 +11,51 @@ import {
   Wallet,
 } from "lucide-react";
 
+import api from "../../api/axios";
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
-// Demo transaction data
-// Replace this data with API data when backend integration is ready.
-const transactions = [
-  {
-    id: 1,
-    title: "Monthly Salary",
-    type: "Income",
-    amount: 45000,
-    category: "Salary",
-    subcategory: "Monthly Salary",
-    account: "HDFC Bank",
-    date: "2026-12-01",
-    essential: true,
-  },
-  {
-    id: 2,
-    title: "Grocery Shopping",
-    type: "Expense",
-    amount: 2400,
-    category: "Food",
-    subcategory: "Groceries",
-    account: "HDFC Bank",
-    date: "2026-12-02",
-    essential: true,
-  },
-  {
-    id: 3,
-    title: "Office Cab",
-    type: "Expense",
-    amount: 450,
-    category: "Transportation",
-    subcategory: "Cab",
-    account: "UPI Wallet",
-    date: "2026-12-03",
-    essential: true,
-  },
-  {
-    id: 4,
-    title: "Electricity Bill",
-    type: "Expense",
-    amount: 1200,
-    category: "Bills",
-    subcategory: "Electricity",
-    account: "HDFC Bank",
-    date: "2026-12-04",
-    essential: true,
-  },
-  {
-    id: 5,
-    title: "Restaurant",
-    type: "Expense",
-    amount: 850,
-    category: "Food",
-    subcategory: "Dining Out",
-    account: "UPI Wallet",
-    date: "2026-12-05",
-    essential: false,
-  },
-  {
-    id: 6,
-    title: "Freelance Project",
-    type: "Income",
-    amount: 8000,
-    category: "Freelance",
-    subcategory: "Web Development",
-    account: "HDFC Bank",
-    date: "2026-12-06",
-    essential: false,
-  },
-  {
-    id: 7,
-    title: "Mobile Recharge",
-    type: "Expense",
-    amount: 899,
-    category: "Bills",
-    subcategory: "Mobile",
-    account: "UPI Wallet",
-    date: "2026-12-07",
-    essential: true,
-  },
-  {
-    id: 8,
-    title: "New Shoes",
-    type: "Expense",
-    amount: 2200,
-    category: "Shopping",
-    subcategory: "Clothing",
-    account: "HDFC Bank",
-    date: "2026-12-08",
-    essential: false,
-  },
-  {
-    id: 9,
-    title: "Auto Fare",
-    type: "Expense",
-    amount: 300,
-    category: "Transportation",
-    subcategory: "Auto",
-    account: "Physical Cash",
-    date: "2026-12-09",
-    essential: true,
-  },
-  {
-    id: 10,
-    title: "Lunch",
-    type: "Expense",
-    amount: 450,
-    category: "Food",
-    subcategory: "Lunch",
-    account: "UPI Wallet",
-    date: "2026-12-10",
-    essential: true,
-  },
-  {
-    id: 11,
-    title: "Movie Tickets",
-    type: "Expense",
-    amount: 600,
-    category: "Entertainment",
-    subcategory: "Movies",
-    account: "UPI Wallet",
-    date: "2026-12-11",
-    essential: false,
-  },
-  {
-    id: 12,
-    title: "Medicine",
-    type: "Expense",
-    amount: 350,
-    category: "Healthcare",
-    subcategory: "Medicine",
-    account: "Physical Cash",
-    date: "2026-12-12",
-    essential: true,
-  },
-  {
-    id: 13,
-    title: "Snacks",
-    type: "Expense",
-    amount: 250,
-    category: "Food",
-    subcategory: "Snacks",
-    account: "Physical Cash",
-    date: "2026-12-13",
-    essential: false,
-  },
-  {
-    id: 14,
-    title: "Internet Bill",
-    type: "Expense",
-    amount: 799,
-    category: "Bills",
-    subcategory: "Internet",
-    account: "HDFC Bank",
-    date: "2026-12-14",
-    essential: true,
-  },
-  {
-    id: 15,
-    title: "Shopping",
-    type: "Expense",
-    amount: 1800,
-    category: "Shopping",
-    subcategory: "Accessories",
-    account: "UPI Wallet",
-    date: "2026-12-15",
-    essential: false,
-  },
-  {
-    id: 16,
-    title: "Office Transport",
-    type: "Expense",
-    amount: 180,
-    category: "Transportation",
-    subcategory: "Auto",
-    account: "Physical Cash",
-    date: "2026-12-16",
-    essential: true,
-  },
+const formatCurrency = (amount) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 
-  {
-    id: 17,
-    title: "Monthly Salary",
-    type: "Income",
-    amount: 42000,
-    category: "Salary",
-    subcategory: "Monthly Salary",
-    account: "HDFC Bank",
-    date: "2026-11-01",
-    essential: true,
-  },
-  {
-    id: 18,
-    title: "Groceries",
-    type: "Expense",
-    amount: 3200,
-    category: "Food",
-    subcategory: "Groceries",
-    account: "HDFC Bank",
-    date: "2026-11-05",
-    essential: true,
-  },
-  {
-    id: 19,
-    title: "Electricity Bill",
-    type: "Expense",
-    amount: 1100,
-    category: "Bills",
-    subcategory: "Electricity",
-    account: "HDFC Bank",
-    date: "2026-11-08",
-    essential: true,
-  },
-  {
-    id: 20,
-    title: "Restaurant",
-    type: "Expense",
-    amount: 1200,
-    category: "Food",
-    subcategory: "Dining Out",
-    account: "UPI Wallet",
-    date: "2026-11-12",
-    essential: false,
-  },
-  {
-    id: 21,
-    title: "Shopping",
-    type: "Expense",
-    amount: 3500,
-    category: "Shopping",
-    subcategory: "Clothing",
-    account: "UPI Wallet",
-    date: "2026-11-17",
-    essential: false,
-  },
-  {
-    id: 22,
-    title: "Freelance Project",
-    type: "Income",
-    amount: 5000,
-    category: "Freelance",
-    subcategory: "Web Development",
-    account: "HDFC Bank",
-    date: "2026-11-20",
-    essential: false,
-  },
-  {
-    id: 23,
-    title: "Transportation",
-    type: "Expense",
-    amount: 1400,
-    category: "Transportation",
-    subcategory: "Cab",
-    account: "UPI Wallet",
-    date: "2026-11-25",
-    essential: true,
-  },
+const formatDate = (date) => {
+  if (!date) return "-";
 
-  {
-    id: 24,
-    title: "Monthly Salary",
-    type: "Income",
-    amount: 40000,
-    category: "Salary",
-    subcategory: "Monthly Salary",
-    account: "HDFC Bank",
-    date: "2026-10-01",
-    essential: true,
-  },
-  {
-    id: 25,
-    title: "Groceries",
-    type: "Expense",
-    amount: 2800,
-    category: "Food",
-    subcategory: "Groceries",
-    account: "HDFC Bank",
-    date: "2026-10-06",
-    essential: true,
-  },
-  {
-    id: 26,
-    title: "Shopping",
-    type: "Expense",
-    amount: 2500,
-    category: "Shopping",
-    subcategory: "Clothing",
-    account: "UPI Wallet",
-    date: "2026-10-15",
-    essential: false,
-  },
-  {
-    id: 27,
-    title: "Internet Bill",
-    type: "Expense",
-    amount: 799,
-    category: "Bills",
-    subcategory: "Internet",
-    account: "HDFC Bank",
-    date: "2026-10-20",
-    essential: true,
-  },
-];
+  const [year, month, day] = date.slice(0, 10).split("-");
 
-// Monthly chart data
-const monthlyData = [
-  { month: "Jul", income: 38000, expense: 18000 },
-  { month: "Aug", income: 40000, expense: 21000 },
-  { month: "Sep", income: 41000, expense: 19000 },
-  { month: "Oct", income: 40000, expense: 8600 },
-  { month: "Nov", income: 47000, expense: 10400 },
-  { month: "Dec", income: 53000, expense: 11728 },
-];
-
-const formatCurrency = (amount) => `₹${Number(amount).toLocaleString("en-IN")}`;
-
-const formatDate = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+  return new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+  ).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+};
+
+const getToday = () => {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const getMonthStart = () => {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+
+  return `${year}-${month}-01`;
+};
 
 // Summary card
-function SummaryCard({
-  title,
-  amount,
-  description,
-  icon: Icon,
-  color,
-  positive,
-}) {
+function SummaryCard({ title, amount, description, icon: Icon, color }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div className="flex items-center justify-between">
@@ -372,7 +83,7 @@ function ProgressBar({ percentage, color = "bg-primary" }) {
     <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
       <div
         className={`h-full rounded-full ${color} transition-all duration-500`}
-        style={{ width: `${Math.min(percentage, 100)}%` }}
+        style={{ width: `${Math.min(Math.max(percentage, 0), 100)}%` }}
       />
     </div>
   );
@@ -404,7 +115,7 @@ function CategoryRow({ category, amount, percentage, color }) {
   );
 }
 
-// Income and expense comparison chart
+// Monthly income and expense chart
 function CashFlowChart({ data }) {
   const maxValue = Math.max(
     ...data.map((item) => Math.max(item.income, item.expense)),
@@ -437,32 +148,42 @@ function CashFlowChart({ data }) {
         </div>
       </div>
 
-      <div className="flex items-end justify-between gap-3 h-52 border-b border-outline-variant pb-2">
-        {data.map((item) => (
-          <div
-            key={item.month}
-            className="flex-1 h-full flex flex-col justify-end items-center"
-          >
-            <div className="flex items-end justify-center gap-1.5 w-full h-full">
-              <div
-                title={`Income: ${formatCurrency(item.income)}`}
-                className="w-full max-w-6 rounded-t-md bg-primary transition-all duration-500 hover:opacity-75"
-                style={{ height: `${(item.income / maxValue) * 100}%` }}
-              />
+      {data.some((item) => item.income > 0 || item.expense > 0) ? (
+        <div className="flex items-end justify-between gap-3 h-52 border-b border-outline-variant pb-2">
+          {data.map((item) => (
+            <div
+              key={item.month}
+              className="flex-1 h-full flex flex-col justify-end items-center"
+            >
+              <div className="flex items-end justify-center gap-1.5 w-full h-full">
+                <div
+                  title={`Income: ${formatCurrency(item.income)}`}
+                  className="w-full max-w-6 rounded-t-md bg-primary transition-all duration-500 hover:opacity-75"
+                  style={{
+                    height: `${(item.income / maxValue) * 100}%`,
+                  }}
+                />
 
-              <div
-                title={`Expenses: ${formatCurrency(item.expense)}`}
-                className="w-full max-w-6 rounded-t-md bg-orange-400 transition-all duration-500 hover:opacity-75"
-                style={{ height: `${(item.expense / maxValue) * 100}%` }}
-              />
+                <div
+                  title={`Expenses: ${formatCurrency(item.expense)}`}
+                  className="w-full max-w-6 rounded-t-md bg-orange-400 transition-all duration-500 hover:opacity-75"
+                  style={{
+                    height: `${(item.expense / maxValue) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <span className="text-xs text-on-surface-variant mt-3">
+                {item.month}
+              </span>
             </div>
-
-            <span className="text-xs text-on-surface-variant mt-3">
-              {item.month}
-            </span>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-on-surface-variant text-center py-12">
+          No monthly data available for this year.
+        </p>
+      )}
     </div>
   );
 }
@@ -488,17 +209,11 @@ function DailySpendingChart({ data }) {
           {data.map((item) => (
             <div key={item.date} className="flex items-center gap-3">
               <span className="w-14 shrink-0 text-xs text-on-surface-variant">
-                {new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                })}
+                {formatDate(item.date)}
               </span>
 
               <div className="flex-1">
-                <ProgressBar
-                  percentage={(item.amount / maxValue) * 100}
-                  color="bg-primary"
-                />
+                <ProgressBar percentage={(item.amount / maxValue) * 100} />
               </div>
 
               <span className="w-20 text-right text-xs font-medium text-on-surface">
@@ -528,7 +243,7 @@ function AccountRow({ account, amount, percentage }) {
         </span>
       </div>
 
-      <ProgressBar percentage={percentage} color="bg-primary" />
+      <ProgressBar percentage={percentage} />
     </div>
   );
 }
@@ -536,45 +251,61 @@ function AccountRow({ account, amount, percentage }) {
 // Main Reports page
 export default function Reports() {
   const [period, setPeriod] = useState("This Month");
-  const [startDate, setStartDate] = useState("2026-12-01");
-  const [endDate, setEndDate] = useState("2026-12-16");
+  const [startDate, setStartDate] = useState(getMonthStart);
+  const [endDate, setEndDate] = useState(getToday);
   const [categoryFilter, setCategoryFilter] = useState("All");
 
-  // Calculate date range based on selected period
+  const [transactions, setTransactions] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [categoryBreakdown, setCategoryBreakdown] = useState([]);
+  const [monthlyReport, setMonthlyReport] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Calculate selected date range
   const dateRange = useMemo(() => {
-    const today = new Date(2026, 11, 16);
+    const today = new Date();
 
     if (period === "This Month") {
       return {
-        start: "2026-12-01",
-        end: "2026-12-16",
+        start: getMonthStart(),
+        end: getToday(),
       };
     }
 
     if (period === "Last Month") {
+      const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+
+      const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+
+      const format = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+      };
+
       return {
-        start: "2026-11-01",
-        end: "2026-11-30",
+        start: format(lastMonth),
+        end: format(lastMonthEnd),
       };
     }
 
-    if (period === "Last 7 Days") {
+    if (period === "Last 7 Days" || period === "Last 30 Days") {
+      const days = period === "Last 7 Days" ? 6 : 29;
       const start = new Date(today);
-      start.setDate(today.getDate() - 6);
+
+      start.setDate(today.getDate() - days);
+
+      const year = start.getFullYear();
+      const month = String(start.getMonth() + 1).padStart(2, "0");
+      const day = String(start.getDate()).padStart(2, "0");
 
       return {
-        start: start.toISOString().slice(0, 10),
-        end: "2026-12-16",
-      };
-    }
-
-    if (period === "Last 30 Days") {
-      const start = new Date(today);
-      start.setDate(today.getDate() - 29);
-
-      return {
-        start: start.toISOString().slice(0, 10),
-        end: "2026-12-16",
+        start: `${year}-${month}-${day}`,
+        end: getToday(),
       };
     }
 
@@ -584,64 +315,130 @@ export default function Reports() {
     };
   }, [period, startDate, endDate]);
 
+  // Fetch report data from backend
+  async function fetchReports() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const year = Number(dateRange.end.slice(0, 4));
+
+      const params = {
+        startDate: dateRange.start,
+        endDate: dateRange.end,
+      };
+
+      const [
+        transactionsResponse,
+        summaryResponse,
+        categoriesResponse,
+        monthlyResponse,
+      ] = await Promise.all([
+        api.get("/transactions"),
+        api.get("/reports/summary", { params }),
+        api.get("/reports/categories", { params }),
+        api.get("/reports/monthly", { params: { year } }),
+      ]);
+
+      setTransactions(transactionsResponse.data.transactions || []);
+      setSummary(summaryResponse.data.summary || null);
+      setCategoryBreakdown(categoriesResponse.data.breakdown || []);
+      setMonthlyReport(monthlyResponse.data.report || []);
+    } catch (err) {
+      console.error("Reports fetch error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Unable to load reports. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchReports();
+  }, [dateRange.start, dateRange.end]);
+
   // Apply date and category filters
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
+      const transactionDate = transaction.date?.slice(0, 10);
+
       const matchesDate =
-        transaction.date >= dateRange.start &&
-        transaction.date <= dateRange.end;
+        transactionDate >= dateRange.start && transactionDate <= dateRange.end;
+
+      const categoryName = transaction.category?.name || "";
 
       const matchesCategory =
-        categoryFilter === "All" || transaction.category === categoryFilter;
+        categoryFilter === "All" || categoryName === categoryFilter;
 
-      return matchesDate && matchesCategory;
+      return (
+        matchesDate &&
+        matchesCategory &&
+        ["income", "expense"].includes(transaction.type)
+      );
     });
-  }, [dateRange, categoryFilter]);
+  }, [transactions, dateRange, categoryFilter]);
 
-  // Only ordinary income and expenses belong in these totals.
-  // Transfers, lending, borrowing and repayments are not income/expense.
   const incomeTransactions = filteredTransactions.filter(
-    (item) => item.type === "Income",
+    (item) => item.type === "income",
   );
 
   const expenseTransactions = filteredTransactions.filter(
-    (item) => item.type === "Expense",
+    (item) => item.type === "expense",
   );
 
-  const totalIncome = incomeTransactions.reduce(
+  const calculatedIncome = incomeTransactions.reduce(
     (total, item) => total + item.amount,
     0,
   );
 
-  const totalExpenses = expenseTransactions.reduce(
+  const calculatedExpenses = expenseTransactions.reduce(
     (total, item) => total + item.amount,
     0,
   );
+
+  // Use backend summary when no category filter is selected.
+  const totalIncome =
+    categoryFilter === "All" && summary
+      ? summary.totalIncome
+      : calculatedIncome;
+
+  const totalExpenses =
+    categoryFilter === "All" && summary
+      ? summary.totalExpenses
+      : calculatedExpenses;
 
   const netSavings = totalIncome - totalExpenses;
 
   const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
 
-  const averageDailySpending =
-    expenseTransactions.length > 0
-      ? totalExpenses /
-        Math.max(
-          1,
-          Math.ceil(
-            (new Date(`${dateRange.end}T00:00:00`) -
-              new Date(`${dateRange.start}T00:00:00`)) /
-              (1000 * 60 * 60 * 24),
-          ) + 1,
-        )
-      : 0;
+  const daysInPeriod = Math.max(
+    1,
+    Math.ceil(
+      (new Date(`${dateRange.end}T00:00:00`) -
+        new Date(`${dateRange.start}T00:00:00`)) /
+        (1000 * 60 * 60 * 24),
+    ) + 1,
+  );
+
+  const averageDailySpending = totalExpenses / daysInPeriod;
 
   // Category breakdown
   const categoryTotals = useMemo(() => {
     const totals = {};
 
-    expenseTransactions.forEach((item) => {
-      totals[item.category] = (totals[item.category] || 0) + item.amount;
-    });
+    if (categoryFilter === "All") {
+      categoryBreakdown.forEach((item) => {
+        totals[item.categoryName] = item.total;
+      });
+    } else {
+      expenseTransactions.forEach((item) => {
+        const name = item.category?.name || "Uncategorized";
+        totals[name] = (totals[name] || 0) + item.amount;
+      });
+    }
 
     return Object.entries(totals)
       .map(([category, amount]) => ({
@@ -650,14 +447,16 @@ export default function Reports() {
         percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
       }))
       .sort((a, b) => b.amount - a.amount);
-  }, [expenseTransactions, totalExpenses]);
+  }, [categoryBreakdown, expenseTransactions, categoryFilter, totalExpenses]);
 
   // Account breakdown
   const accountTotals = useMemo(() => {
     const totals = {};
 
     expenseTransactions.forEach((item) => {
-      totals[item.account] = (totals[item.account] || 0) + item.amount;
+      const accountName = item.account?.name || "Unknown account";
+
+      totals[accountName] = (totals[accountName] || 0) + item.amount;
     });
 
     return Object.entries(totals)
@@ -669,34 +468,22 @@ export default function Reports() {
       .sort((a, b) => b.amount - a.amount);
   }, [expenseTransactions, totalExpenses]);
 
-  // Essential and non-essential spending
-  const essentialExpenses = expenseTransactions
-    .filter((item) => item.essential)
-    .reduce((total, item) => total + item.amount, 0);
-
-  const nonEssentialExpenses = expenseTransactions
-    .filter((item) => !item.essential)
-    .reduce((total, item) => total + item.amount, 0);
-
-  const essentialPercentage =
-    totalExpenses > 0 ? (essentialExpenses / totalExpenses) * 100 : 0;
-
-  const nonEssentialPercentage =
-    totalExpenses > 0 ? (nonEssentialExpenses / totalExpenses) * 100 : 0;
-
   // Daily spending totals
   const dailyTotals = useMemo(() => {
     const totals = {};
 
     expenseTransactions.forEach((item) => {
-      totals[item.date] = (totals[item.date] || 0) + item.amount;
+      const date = item.date?.slice(0, 10);
+
+      if (date) {
+        totals[date] = (totals[date] || 0) + item.amount;
+      }
     });
 
     return Object.entries(totals)
       .map(([date, amount]) => ({ date, amount }))
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 7)
-      .reverse();
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-7);
   }, [expenseTransactions]);
 
   // Highest spending day
@@ -710,7 +497,10 @@ export default function Reports() {
     const totals = {};
 
     expenseTransactions.forEach((item) => {
-      const key = `${item.category} - ${item.subcategory}`;
+      const category = item.category?.name || "Uncategorized";
+      const subcategory = item.subcategory?.name || "Other";
+      const key = `${category} - ${subcategory}`;
+
       totals[key] = (totals[key] || 0) + item.amount;
     });
 
@@ -720,28 +510,74 @@ export default function Reports() {
       .slice(0, 5);
   }, [expenseTransactions]);
 
+  // Monthly chart data
+  const monthlyData = useMemo(() => {
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+
+    return monthNames.map((month, index) => {
+      const income = monthlyReport.find(
+        (item) => item._id.month === index + 1 && item._id.type === "income",
+      );
+
+      const expense = monthlyReport.find(
+        (item) => item._id.month === index + 1 && item._id.type === "expense",
+      );
+
+      return {
+        month,
+        income: income?.total || 0,
+        expense: expense?.total || 0,
+      };
+    });
+  }, [monthlyReport]);
+
+  // Available expense categories
+  const categories = useMemo(() => {
+    const names = [
+      ...new Set(
+        transactions
+          .filter((item) => item.type === "expense")
+          .map((item) => item.category?.name)
+          .filter(Boolean),
+      ),
+    ];
+
+    return ["All", ...names.sort()];
+  }, [transactions]);
+
   // Export filtered records as CSV
   function exportCSV() {
     const headers = [
       "Date",
-      "Title",
+      "Description",
       "Type",
       "Category",
       "Subcategory",
       "Account",
       "Amount",
-      "Essential",
     ];
 
     const rows = filteredTransactions.map((item) => [
-      item.date,
-      item.title,
+      item.date?.slice(0, 10) || "",
+      item.description || "",
       item.type,
-      item.category,
-      item.subcategory,
-      item.account,
+      item.category?.name || "",
+      item.subcategory?.name || "",
+      item.account?.name || "",
       item.amount,
-      item.essential ? "Yes" : "No",
     ]);
 
     const csvContent = [headers, ...rows]
@@ -759,19 +595,45 @@ export default function Reports() {
 
     link.href = url;
     link.download = `labha-report-${dateRange.start}-to-${dateRange.end}.csv`;
+
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
 
     URL.revokeObjectURL(url);
   }
 
-  const categories = [
-    "All",
-    ...new Set(
-      transactions
-        .filter((item) => item.type === "Expense")
-        .map((item) => item.category),
-    ),
+  const colors = [
+    "bg-primary",
+    "bg-orange-400",
+    "bg-green-500",
+    "bg-purple-500",
+    "bg-blue-400",
+    "bg-pink-400",
   ];
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <p className="text-sm text-on-surface-variant">Loading reports...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center">
+        <p className="text-sm text-red-500 mb-4">{error}</p>
+
+        <button
+          onClick={fetchReports}
+          className="px-4 py-2 rounded-lg bg-primary text-on-primary text-sm"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -790,7 +652,8 @@ export default function Reports() {
 
           <button
             onClick={exportCSV}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95"
+            disabled={filteredTransactions.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Download size={17} />
             Export CSV
@@ -1013,26 +876,15 @@ export default function Reports() {
 
             {categoryTotals.length > 0 ? (
               <div className="space-y-5">
-                {categoryTotals.map((item, index) => {
-                  const colors = [
-                    "bg-primary",
-                    "bg-orange-400",
-                    "bg-green-500",
-                    "bg-purple-500",
-                    "bg-blue-400",
-                    "bg-pink-400",
-                  ];
-
-                  return (
-                    <CategoryRow
-                      key={item.category}
-                      category={item.category}
-                      amount={item.amount}
-                      percentage={item.percentage}
-                      color={colors[index % colors.length]}
-                    />
-                  );
-                })}
+                {categoryTotals.map((item, index) => (
+                  <CategoryRow
+                    key={item.category}
+                    category={item.category}
+                    amount={item.amount}
+                    percentage={item.percentage}
+                    color={colors[index % colors.length]}
+                  />
+                ))}
               </div>
             ) : (
               <p className="text-sm text-on-surface-variant text-center py-8">
@@ -1047,7 +899,7 @@ export default function Reports() {
         </ScrollReveal>
       </section>
 
-      {/* Account and expense type analysis */}
+      {/* Account and subcategory analysis */}
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <ScrollReveal delay={100}>
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 h-full">
@@ -1084,122 +936,51 @@ export default function Reports() {
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
             <div className="mb-6">
               <h2 className="text-base font-semibold text-on-surface">
-                Essential vs Non-essential
+                Top Spending Subcategories
               </h2>
 
               <p className="text-xs text-on-surface-variant mt-1">
-                Understand the nature of your expenses
+                Detailed breakdown of your expenses
               </p>
             </div>
 
-            <div className="space-y-6">
-              <div>
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <div>
-                    <p className="text-sm font-medium text-on-surface">
-                      Essential Expenses
-                    </p>
+            {subcategoryTotals.length > 0 ? (
+              <div className="space-y-4">
+                {subcategoryTotals.map((item, index) => {
+                  const percentage =
+                    totalExpenses > 0 ? (item.amount / totalExpenses) * 100 : 0;
 
-                    <p className="text-xs text-on-surface-variant mt-1">
-                      Bills, groceries, transport, etc.
-                    </p>
-                  </div>
+                  return (
+                    <div key={item.name} className="flex items-center gap-3">
+                      <span className="w-6 h-6 rounded-md bg-surface-container text-xs text-on-surface-variant flex items-center justify-center">
+                        {index + 1}
+                      </span>
 
-                  <p className="text-sm font-semibold text-on-surface">
-                    {formatCurrency(essentialExpenses)}
-                  </p>
-                </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-on-surface truncate">
+                          {item.name}
+                        </p>
 
-                <ProgressBar
-                  percentage={essentialPercentage}
-                  color="bg-primary"
-                />
+                        <div className="mt-2">
+                          <ProgressBar percentage={percentage} />
+                        </div>
+                      </div>
 
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {essentialPercentage.toFixed(1)}% of total expenses
-                </p>
+                      <p className="text-sm font-semibold text-on-surface whitespace-nowrap">
+                        {formatCurrency(item.amount)}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <div>
-                    <p className="text-sm font-medium text-on-surface">
-                      Non-essential Expenses
-                    </p>
-
-                    <p className="text-xs text-on-surface-variant mt-1">
-                      Entertainment, shopping, dining out, etc.
-                    </p>
-                  </div>
-
-                  <p className="text-sm font-semibold text-on-surface">
-                    {formatCurrency(nonEssentialExpenses)}
-                  </p>
-                </div>
-
-                <ProgressBar
-                  percentage={nonEssentialPercentage}
-                  color="bg-orange-400"
-                />
-
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {nonEssentialPercentage.toFixed(1)}% of total expenses
-                </p>
-              </div>
-            </div>
+            ) : (
+              <p className="text-sm text-on-surface-variant text-center py-8">
+                No subcategory data available.
+              </p>
+            )}
           </div>
         </ScrollReveal>
       </section>
-
-      {/* Subcategory analysis */}
-      <ScrollReveal delay={100}>
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-          <div className="mb-5">
-            <h2 className="text-base font-semibold text-on-surface">
-              Top Spending Subcategories
-            </h2>
-
-            <p className="text-xs text-on-surface-variant mt-1">
-              Detailed breakdown of your expenses
-            </p>
-          </div>
-
-          {subcategoryTotals.length > 0 ? (
-            <div className="space-y-4">
-              {subcategoryTotals.map((item, index) => {
-                const percentage =
-                  totalExpenses > 0 ? (item.amount / totalExpenses) * 100 : 0;
-
-                return (
-                  <div key={item.name} className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-md bg-surface-container text-xs text-on-surface-variant flex items-center justify-center">
-                      {index + 1}
-                    </span>
-
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-on-surface truncate">
-                        {item.name}
-                      </p>
-
-                      <div className="mt-2">
-                        <ProgressBar percentage={percentage} />
-                      </div>
-                    </div>
-
-                    <p className="text-sm font-semibold text-on-surface whitespace-nowrap">
-                      {formatCurrency(item.amount)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-sm text-on-surface-variant text-center py-8">
-              No subcategory data available.
-            </p>
-          )}
-        </section>
-      </ScrollReveal>
 
       {/* Transaction report */}
       <ScrollReveal delay={100}>
@@ -1232,55 +1013,57 @@ export default function Reports() {
                 </thead>
 
                 <tbody>
-                  {filteredTransactions.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-outline-variant last:border-0 hover:bg-surface-container/50 transition"
-                    >
-                      <td className="py-4 pr-4">
-                        <div className="flex items-center gap-2">
-                          {item.type === "Income" ? (
-                            <ArrowDownRight
-                              size={16}
-                              className="text-green-600"
-                            />
-                          ) : (
-                            <ArrowUpRight
-                              size={16}
-                              className="text-orange-500"
-                            />
-                          )}
+                  {filteredTransactions.map((item) => {
+                    const isIncome = item.type === "income";
 
-                          <span className="text-sm font-medium text-on-surface">
-                            {item.title}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="py-4 pr-4 text-sm text-on-surface-variant">
-                        {item.category}
-                      </td>
-
-                      <td className="py-4 pr-4 text-sm text-on-surface-variant">
-                        {formatDate(item.date)}
-                      </td>
-
-                      <td className="py-4 pr-4 text-sm text-on-surface-variant">
-                        {item.account}
-                      </td>
-
-                      <td
-                        className={`py-4 text-right text-sm font-semibold whitespace-nowrap ${
-                          item.type === "Income"
-                            ? "text-green-600"
-                            : "text-on-surface"
-                        }`}
+                    return (
+                      <tr
+                        key={item._id}
+                        className="border-b border-outline-variant last:border-0 hover:bg-surface-container/50 transition"
                       >
-                        {item.type === "Income" ? "+" : "-"}
-                        {formatCurrency(item.amount)}
-                      </td>
-                    </tr>
-                  ))}
+                        <td className="py-4 pr-4">
+                          <div className="flex items-center gap-2">
+                            {isIncome ? (
+                              <ArrowDownRight
+                                size={16}
+                                className="text-green-600"
+                              />
+                            ) : (
+                              <ArrowUpRight
+                                size={16}
+                                className="text-orange-500"
+                              />
+                            )}
+
+                            <span className="text-sm font-medium text-on-surface">
+                              {item.description || "No description"}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-4 pr-4 text-sm text-on-surface-variant">
+                          {item.category?.name || "-"}
+                        </td>
+
+                        <td className="py-4 pr-4 text-sm text-on-surface-variant">
+                          {formatDate(item.date)}
+                        </td>
+
+                        <td className="py-4 pr-4 text-sm text-on-surface-variant">
+                          {item.account?.name || "-"}
+                        </td>
+
+                        <td
+                          className={`py-4 text-right text-sm font-semibold whitespace-nowrap ${
+                            isIncome ? "text-green-600" : "text-on-surface"
+                          }`}
+                        >
+                          {isIncome ? "+" : "-"}
+                          {formatCurrency(item.amount)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
