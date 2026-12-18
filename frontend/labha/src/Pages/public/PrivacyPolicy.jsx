@@ -58,27 +58,38 @@ const sections = [
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-[#080D18] text-slate-200">
-      <header className="border-b border-white/10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-          <Logo />
-
+      {/* Header */}
+      <header className="border-b border-white/10 bg-[#0B1220]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          {/* Logo */}
           <Link
             to="/"
-            className="flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+            aria-label="LABHA Home"
+            className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white px-3 py-2 shadow-sm transition hover:shadow-md"
+          >
+            <Logo />
+          </Link>
+
+          {/* Back to Home */}
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
           >
             <ArrowLeft size={16} />
-            Back to Home
+            <span>Back to Home</span>
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-5 py-16 sm:px-8 sm:py-24">
-        <div className="mb-10">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
-            <LockKeyhole size={25} />
+      {/* Main Content */}
+      <main className="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20">
+        {/* Page Heading */}
+        <div className="mb-12">
+          <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
+            <LockKeyhole size={24} />
           </div>
 
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.2em] text-cyan-300">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
             LABHA Legal
           </p>
 
@@ -86,42 +97,65 @@ export default function PrivacyPolicy() {
             Privacy Policy
           </h1>
 
-          <p className="mt-5 max-w-2xl leading-7 text-slate-400">
+          <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base sm:leading-8">
             Your financial information is personal. This policy explains how
             LABHA handles information used to provide its finance tracking
             features.
           </p>
 
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-5 text-xs font-medium text-slate-500">
             Last updated: December 17, 2026
           </p>
         </div>
 
+        {/* Policy Sections */}
         <div className="space-y-8">
           {sections.map((section) => (
             <section
               key={section.title}
               className="border-b border-white/10 pb-8"
             >
-              <h2 className="mb-3 text-xl font-semibold text-white">
+              <h2 className="mb-4 text-lg font-semibold leading-snug text-white sm:text-xl">
                 {section.title}
               </h2>
 
-              <p className="leading-7 text-slate-400">{section.content}</p>
+              <p className="text-sm leading-7 text-slate-400 sm:text-base sm:leading-8">
+                {section.content}
+              </p>
             </section>
           ))}
         </div>
 
-        <div className="mt-12 rounded-2xl border border-cyan-400/10 bg-cyan-400/5 p-6">
-          <p className="text-sm leading-6 text-slate-400">
-            By using LABHA, you acknowledge that information may be processed as
-            described in this policy to provide the application's functionality.
-          </p>
+        {/* Notice */}
+        <div className="mt-12 rounded-2xl border border-cyan-400/15 bg-cyan-400/[0.06] p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <LockKeyhole size={18} className="mt-1 shrink-0 text-cyan-300" />
+
+            <p className="text-sm leading-7 text-slate-400">
+              By using LABHA, you acknowledge that information may be processed
+              as described in this policy to provide the application's
+              functionality.
+            </p>
+          </div>
+        </div>
+
+        {/* Back Link */}
+        <div className="mt-10">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-cyan-300 transition hover:text-cyan-200"
+          >
+            <ArrowLeft size={16} />
+            Return to LABHA Home
+          </Link>
         </div>
       </main>
 
-      <footer className="border-t border-white/10 px-5 py-6 text-center text-sm text-slate-500">
-        © 2026 LABHA. Personal finance, made clearer.
+      {/* Footer */}
+      <footer className="border-t border-white/10 bg-[#0B1220] px-5 py-7 text-center">
+        <p className="text-xs text-slate-500 sm:text-sm">
+          © 2026 LABHA. Personal finance, made clearer.
+        </p>
       </footer>
     </div>
   );

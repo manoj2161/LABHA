@@ -55,7 +55,9 @@ function SummaryCard({ item }) {
       <div className="flex items-center justify-between">
         <p className="text-sm text-on-surface-variant">{item.title}</p>
 
-        <div className="w-10 h-10 rounded-lg bg-primary-container text-primary flex items-center justify-center">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center ${item.iconColor}`}
+        >
           <Icon size={20} />
         </div>
       </div>
@@ -78,10 +80,19 @@ function AccountCard({ account }) {
         ? CreditCard
         : Wallet;
 
+  const iconColor =
+    account.type === "cash"
+      ? "bg-emerald-100 text-emerald-600"
+      : account.type === "bank"
+        ? "bg-blue-100 text-blue-600"
+        : "bg-violet-100 text-violet-600";
+
   return (
     <div className="flex items-center justify-between gap-3 py-4 border-b border-outline-variant last:border-0 hover:bg-surface-container-low transition-colors duration-200 px-2 rounded-lg">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-primary-container text-primary flex items-center justify-center">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconColor}`}
+        >
           <Icon size={20} />
         </div>
 
@@ -119,10 +130,18 @@ function TransactionRow({ transaction }) {
       transaction.category?.name ||
       transaction.type;
 
+  const iconColor = isIncome
+    ? "bg-emerald-100 text-emerald-600"
+    : isTransfer
+      ? "bg-blue-100 text-blue-600"
+      : "bg-red-100 text-red-600";
+
   return (
     <div className="flex items-center justify-between gap-3 py-4 border-b border-outline-variant last:border-0 hover:bg-surface-container-low transition-colors duration-200 px-2 rounded-lg">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-primary-container text-primary">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${iconColor}`}
+        >
           <Icon size={19} />
         </div>
 
@@ -241,24 +260,28 @@ export default function Dashboard() {
       amount: dashboard.totalIncome,
       description: "All recorded income",
       icon: ArrowDownRight,
+      iconColor: "bg-emerald-100 text-emerald-600",
     },
     {
       title: "Total Expenses",
       amount: dashboard.totalExpenses,
       description: "All recorded expenses",
       icon: ArrowUpRight,
+      iconColor: "bg-red-100 text-red-600",
     },
     {
       title: "Net Savings",
       amount: dashboard.netSavings,
       description: "Income minus expenses",
       icon: PiggyBank,
+      iconColor: "bg-violet-100 text-violet-600",
     },
     {
       title: "Available Balance",
       amount: dashboard.totalBalance,
       description: `Across ${dashboard.accountCount} active accounts`,
       icon: Wallet,
+      iconColor: "bg-blue-100 text-blue-600",
     },
   ];
 

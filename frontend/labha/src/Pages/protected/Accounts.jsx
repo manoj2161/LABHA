@@ -12,6 +12,8 @@ import {
   Smartphone,
   Wallet,
   X,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 import api from "../../api/axios";
@@ -68,13 +70,15 @@ function getAccountColor(type) {
 }
 
 // Summary card
-function SummaryCard({ title, amount, description, icon: Icon }) {
+function SummaryCard({ title, amount, description, icon: Icon, iconColor }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div className="flex items-center justify-between">
         <p className="text-sm text-on-surface-variant">{title}</p>
 
-        <div className="w-10 h-10 rounded-lg bg-primary-container text-primary flex items-center justify-center">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconColor}`}
+        >
           <Icon size={20} />
         </div>
       </div>
@@ -87,8 +91,9 @@ function SummaryCard({ title, amount, description, icon: Icon }) {
 }
 
 // Account card
-function AccountCard({ account, onEdit }) {
+function AccountCard({ account, onEdit, onDelete }) {
   const Icon = getAccountIcon(account.type);
+  const [showMenu, setShowMenu] = useState(false);
 
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -99,13 +104,49 @@ function AccountCard({ account, onEdit }) {
           <Icon size={23} />
         </div>
 
-        <button
-          onClick={() => onEdit(account)}
-          aria-label={`Edit ${account.name}`}
-          className="w-9 h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container transition"
-        >
-          <MoreHorizontal size={20} />
-        </button>
+        <div className="relative">
+          <button
+            onClick={() => setShowMenu(!showMenu)}
+            aria-label={`Account options for ${account.name}`}
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container transition"
+          >
+            <MoreHorizontal size={20} />
+          </button>
+
+          {showMenu && (
+            <>
+              <button
+                className="fixed inset-0 z-10 cursor-default"
+                aria-label="Close account menu"
+                onClick={() => setShowMenu(false)}
+              />
+
+              <div className="absolute right-0 top-10 z-20 w-44 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-1">
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onEdit(account);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-on-surface rounded-lg hover:bg-surface-container transition"
+                >
+                  <Pencil size={16} />
+                  Edit Account
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onDelete(account);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-red-500 rounded-lg hover:bg-red-50 transition"
+                >
+                  <Trash2 size={16} />
+                  Delete Account
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="mt-5">
@@ -355,7 +396,7 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
           </div>
 
           <div className="flex justify-center">
-            <div className="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center">
+            <div className="w-9 h-9 rounded-full bg-cyan-100 text-cyan-600 flex items-center justify-center">
               <ArrowDownLeft size={18} />
             </div>
           </div>
@@ -437,6 +478,76 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
   );
 }
 
+// Delete account confirmation modal
+function DeleteAccountModal({ account, onClose, onConfirm, deleting, error }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-xl p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-xl font-semibold text-on-surface">
+              Delete Account
+            </h2>
+
+            <p className="text-sm text-on-surface-variant mt-1">
+              This account will be deactivated.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition disabled:opacity-50"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="bg-red-50 border border-red-100 rounded-xl p-4">
+          <p className="text-sm text-red-700">
+            Are you sure you want to deactivate{" "}
+            <span className="font-semibold">{account.name}</span>?
+          </p>
+
+          <p className="text-xs text-red-600 mt-2 leading-relaxed">
+            This account will be removed from your active accounts. Its
+            historical transactions will remain saved.
+          </p>
+        </div>
+
+        {error && <p className="text-sm text-red-500 mt-4">{error}</p>}
+
+        <div className="flex gap-3 mt-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface text-sm font-medium hover:bg-surface-container transition disabled:opacity-50"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={deleting}
+            className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition disabled:opacity-50"
+          >
+            {deleting ? "Deleting..." : "Delete Account"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Main Accounts page
 export default function Accounts() {
   const [accounts, setAccounts] = useState([]);
@@ -445,12 +556,18 @@ export default function Accounts() {
 
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
   const [editingAccount, setEditingAccount] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   // Fetch accounts from backend
   async function fetchAccounts() {
@@ -522,6 +639,31 @@ export default function Accounts() {
     }
   }
 
+  // Deactivate account through backend
+  async function handleDeleteAccount() {
+    if (!deletingAccount) {
+      return;
+    }
+
+    try {
+      setDeleting(true);
+      setDeleteError("");
+
+      await api.delete(`/accounts/${deletingAccount._id}`);
+
+      await fetchAccounts();
+
+      setShowDeleteModal(false);
+      setDeletingAccount(null);
+    } catch (error) {
+      setDeleteError(
+        error.response?.data?.message || "Failed to delete account.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   // Create a transfer transaction through backend
   async function handleTransfer(transferData) {
     try {
@@ -559,6 +701,12 @@ export default function Accounts() {
     setEditingAccount(null);
     setModalError("");
     setShowAccountModal(true);
+  }
+
+  function openDeleteModal(account) {
+    setDeletingAccount(account);
+    setDeleteError("");
+    setShowDeleteModal(true);
   }
 
   return (
@@ -628,6 +776,7 @@ export default function Accounts() {
                 amount={formatCurrency(totalBalance)}
                 description="Across all your accounts"
                 icon={Wallet}
+                iconColor="bg-blue-100 text-blue-600"
               />
             </ScrollReveal>
 
@@ -637,6 +786,7 @@ export default function Accounts() {
                 amount={formatCurrency(bankBalance)}
                 description="Money in bank accounts"
                 icon={Building2}
+                iconColor="bg-indigo-100 text-indigo-600"
               />
             </ScrollReveal>
 
@@ -646,6 +796,7 @@ export default function Accounts() {
                 amount={formatCurrency(cashBalance)}
                 description="Cash currently in hand"
                 icon={Banknote}
+                iconColor="bg-green-100 text-green-600"
               />
             </ScrollReveal>
           </section>
@@ -708,7 +859,11 @@ export default function Accounts() {
                       key={account._id}
                       delay={Math.min(index * 80, 320)}
                     >
-                      <AccountCard account={account} onEdit={openEditModal} />
+                      <AccountCard
+                        account={account}
+                        onEdit={openEditModal}
+                        onDelete={openDeleteModal}
+                      />
                     </ScrollReveal>
                   ))}
                 </div>
@@ -733,7 +888,7 @@ export default function Accounts() {
           {/* Account information */}
           <ScrollReveal delay={150}>
             <div className="flex items-start gap-3 p-4 rounded-xl border border-outline-variant bg-surface-container-low">
-              <div className="w-9 h-9 shrink-0 rounded-lg bg-primary-container text-primary flex items-center justify-center">
+              <div className="w-9 h-9 shrink-0 rounded-lg bg-green-100 text-green-600 flex items-center justify-center">
                 <Check size={18} />
               </div>
 
@@ -775,6 +930,20 @@ export default function Accounts() {
           onTransfer={handleTransfer}
           saving={saving}
           error={modalError}
+        />
+      )}
+
+      {/* Delete confirmation modal */}
+      {showDeleteModal && deletingAccount && (
+        <DeleteAccountModal
+          account={deletingAccount}
+          onClose={() => {
+            setShowDeleteModal(false);
+            setDeletingAccount(null);
+          }}
+          onConfirm={handleDeleteAccount}
+          deleting={deleting}
+          error={deleteError}
         />
       )}
     </div>

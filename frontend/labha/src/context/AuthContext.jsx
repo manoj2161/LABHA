@@ -13,7 +13,11 @@ export function AuthProvider({ children }) {
       try {
         const response = await api.get("/auth/me");
         setUser(response.data.user);
-      } catch {
+      } catch (error) {
+        if (error.response?.status !== 401) {
+          console.error("Authentication check failed:", error);
+        }
+
         setUser(null);
       } finally {
         setLoading(false);
@@ -23,7 +27,7 @@ export function AuthProvider({ children }) {
     checkAuth();
   }, []);
 
-  // Login user
+  // Login existing user
   const login = async (email, password) => {
     try {
       const response = await api.post("/auth/login", {
@@ -43,16 +47,14 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Register user
+  // Register new user without automatically logging in
   const register = async (name, email, password) => {
     try {
-      const response = await api.post("/auth/register", {
+      await api.post("/auth/register", {
         name,
         email,
         password,
       });
-
-      setUser(response.data.user);
 
       return { ok: true };
     } catch (error) {
@@ -65,23 +67,25 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Logout user
+  // Logout current user
   const logout = async () => {
     try {
       await api.post("/auth/logout");
     } catch (error) {
-      console.error("Logout error:", error);
+      console.error("Logout failed:", error);
     } finally {
       setUser(null);
     }
   };
+
+  const isAuthenticated = !!user;
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        isAuthenticated: !!user,
+        isAuthenticated,
         login,
         register,
         logout,
@@ -92,4 +96,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+// Access authentication context
+export function useAuth() {
+  return useContext(AuthContext);
+}

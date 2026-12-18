@@ -220,116 +220,156 @@ function NotificationPanel({
   }
 
   return (
-    <div className="absolute right-0 top-11 w-[min(360px,calc(100vw-24px))] bg-surface-container-lowest text-on-surface border border-outline-variant rounded-xl shadow-xl z-50 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant">
-        <div>
-          <h2 className="font-semibold text-base">Notifications</h2>
+    <>
+      {/* Mobile backdrop */}
+      <button
+        type="button"
+        aria-label="Close notifications"
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] md:hidden"
+      />
 
-          <p className="text-xs text-on-surface-variant mt-0.5">
-            {unreadCount > 0
-              ? `${unreadCount} unread notifications`
-              : "You're all caught up"}
-          </p>
-        </div>
+      {/* Notification panel */}
+      <div
+        className="
+          fixed z-50
+          inset-x-3 top-16
+          w-auto
+          max-h-[calc(100dvh-5rem)]
+          rounded-xl
+          overflow-hidden
+          bg-surface-container-lowest
+          text-on-surface
+          border border-outline-variant
+          shadow-xl
 
-        <button
-          onClick={onClose}
-          aria-label="Close notifications"
-          className="p-1.5 rounded-lg hover:bg-surface-container"
-        >
-          <X size={18} />
-        </button>
-      </div>
+          sm:inset-x-auto sm:right-4 sm:w-[360px]
 
-      {unreadCount > 0 && (
-        <div className="flex justify-end px-4 py-2 border-b border-outline-variant">
-          <button
-            onClick={markAllAsRead}
-            disabled={updating}
-            className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-75 disabled:opacity-50"
-          >
-            <CheckCheck size={15} />
-            {updating ? "Updating..." : "Mark all as read"}
-          </button>
-        </div>
-      )}
+          md:absolute md:right-0 md:top-11
+          md:inset-x-auto md:w-[360px]
+          md:max-h-[min(520px,calc(100vh-6rem))]
+        "
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-outline-variant">
+          <div className="min-w-0">
+            <h2 className="font-semibold text-base">Notifications</h2>
 
-      <div className="max-h-[420px] overflow-y-auto">
-        {loading ? (
-          <p className="py-10 text-center text-sm text-on-surface-variant">
-            Loading notifications...
-          </p>
-        ) : error ? (
-          <div className="py-8 px-4 text-center">
-            <p className="text-sm text-error">{error}</p>
-
-            <button
-              onClick={onRetry}
-              className="mt-3 text-sm font-medium text-primary"
-            >
-              Try again
-            </button>
-          </div>
-        ) : notifications.length > 0 ? (
-          notifications.map((item) => {
-            const Icon = getNotificationIcon(item.type);
-
-            return (
-              <button
-                key={item._id}
-                onClick={() => markAsRead(item._id)}
-                className={`w-full text-left flex gap-3 px-4 py-3 border-b border-outline-variant last:border-0 hover:bg-surface-container transition-colors ${
-                  !item.isRead ? "bg-primary/5" : ""
-                }`}
-              >
-                <div className="w-9 h-9 shrink-0 rounded-full bg-primary-container text-primary flex items-center justify-center">
-                  <Icon size={17} />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium">{item.title}</p>
-
-                    {!item.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                    )}
-                  </div>
-
-                  <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
-                    {item.message}
-                  </p>
-
-                  <p className="text-[11px] text-on-surface-variant mt-2">
-                    {getRelativeTime(item.createdAt)}
-                  </p>
-                </div>
-              </button>
-            );
-          })
-        ) : (
-          <div className="py-10 text-center">
-            <Bell size={25} className="mx-auto text-on-surface-variant mb-2" />
-
-            <p className="text-sm font-medium">No notifications</p>
-
-            <p className="text-xs text-on-surface-variant mt-1">
-              New updates will appear here.
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              {unreadCount > 0
+                ? `${unreadCount} unread notifications`
+                : "You're all caught up"}
             </p>
           </div>
-        )}
-      </div>
 
-      <div className="border-t border-outline-variant px-4 py-3">
-        <p className="text-center text-xs text-on-surface-variant">
-          LABHA notifications
-        </p>
+          <button
+            onClick={onClose}
+            aria-label="Close notifications"
+            className="p-2 shrink-0 rounded-lg hover:bg-surface-container"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Mark all as read */}
+        {unreadCount > 0 && (
+          <div className="flex justify-end px-4 py-2 border-b border-outline-variant">
+            <button
+              onClick={markAllAsRead}
+              disabled={updating}
+              className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-75 disabled:opacity-50"
+            >
+              <CheckCheck size={15} />
+              {updating ? "Updating..." : "Mark all as read"}
+            </button>
+          </div>
+        )}
+
+        {/* Scrollable notification list */}
+        <div className="overflow-y-auto overscroll-contain max-h-[calc(100dvh-13rem)] md:max-h-[340px]">
+          {loading ? (
+            <p className="py-10 text-center text-sm text-on-surface-variant">
+              Loading notifications...
+            </p>
+          ) : error ? (
+            <div className="py-8 px-4 text-center">
+              <p className="text-sm text-error">{error}</p>
+
+              <button
+                onClick={onRetry}
+                className="mt-3 text-sm font-medium text-primary"
+              >
+                Try again
+              </button>
+            </div>
+          ) : notifications.length > 0 ? (
+            notifications.map((item) => {
+              const Icon = getNotificationIcon(item.type);
+
+              return (
+                <button
+                  key={item._id}
+                  onClick={() => markAsRead(item._id)}
+                  className={`w-full text-left flex gap-3 px-4 py-3 border-b border-outline-variant last:border-0 hover:bg-surface-container transition-colors ${
+                    !item.isRead ? "bg-primary/5" : ""
+                  }`}
+                >
+                  <div className="w-9 h-9 shrink-0 rounded-full bg-primary-container text-primary flex items-center justify-center">
+                    <Icon size={17} />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-medium break-words">
+                        {item.title}
+                      </p>
+
+                      {!item.isRead && (
+                        <span className="w-2 h-2 mt-1 rounded-full bg-primary shrink-0" />
+                      )}
+                    </div>
+
+                    <p className="text-xs text-on-surface-variant mt-1 leading-relaxed break-words">
+                      {item.message}
+                    </p>
+
+                    <p className="text-[11px] text-on-surface-variant mt-2">
+                      {getRelativeTime(item.createdAt)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })
+          ) : (
+            <div className="py-10 text-center">
+              <Bell
+                size={25}
+                className="mx-auto text-on-surface-variant mb-2"
+              />
+
+              <p className="text-sm font-medium">No notifications</p>
+
+              <p className="text-xs text-on-surface-variant mt-1">
+                New updates will appear here.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-outline-variant px-4 py-3">
+          <p className="text-center text-xs text-on-surface-variant">
+            LABHA notifications
+          </p>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
 export default function AppLayout() {
   const [showTransactionModal, setShowTransactionModal] = useState(false);
+
   const [showNotifications, setShowNotifications] = useState(false);
 
   const [totalBalance, setTotalBalance] = useState(null);
@@ -337,6 +377,7 @@ export default function AppLayout() {
 
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(true);
+
   const [notificationsError, setNotificationsError] = useState("");
 
   // Fetch the real total balance from all accounts.
@@ -356,6 +397,7 @@ export default function AppLayout() {
       setTotalBalance(total);
     } catch (error) {
       console.error("Fetching total balance failed:", error);
+
       setBalanceError(true);
     }
   }
@@ -463,6 +505,7 @@ export default function AppLayout() {
           </div>
         </div>
 
+        {/* Desktop navigation */}
         <div className="hidden md:block bg-surface-container-lowest border-b border-outline-variant">
           <nav
             aria-label="Main navigation"
@@ -487,13 +530,15 @@ export default function AppLayout() {
         </div>
       </header>
 
+      {/* Main page content */}
       <main className="flex-1 w-full max-w-[1240px] mx-auto px-4 md:px-6 py-6 pb-24 md:pb-8">
         <Outlet />
       </main>
 
+      {/* Mobile bottom navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest border-t border-outline-variant px-2 pb-2 grid grid-cols-5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 w-full bg-surface-container-lowest border-t border-outline-variant grid grid-cols-6"
       >
         {TABS.filter((tab) => tab.icon).map(
           ({ to, mobileLabel, icon: Icon }) => (
@@ -501,20 +546,24 @@ export default function AppLayout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 pt-2 border-t-2 transition-colors ${
+                `flex min-w-0 flex-col items-center justify-center gap-1 py-3 border-t-2 transition-colors ${
                   isActive
                     ? "border-primary text-primary"
                     : "border-transparent text-on-surface-variant"
                 }`
               }
             >
-              <Icon size={20} />
-              <span className="text-label-md">{mobileLabel}</span>
+              <Icon size={20} className="shrink-0" />
+
+              <span className="whitespace-nowrap text-[10px] leading-tight font-medium">
+                {mobileLabel}
+              </span>
             </NavLink>
           ),
         )}
       </nav>
 
+      {/* Add transaction modal */}
       {showTransactionModal && (
         <AddTransactionModal
           onClose={() => setShowTransactionModal(false)}
