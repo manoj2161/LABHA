@@ -142,34 +142,99 @@ body::-webkit-scrollbar {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
-/* LABHA Authentication Styles */
 
-@layer components {
-  .surface {
-    @apply rounded-xl border border-line bg-card shadow-sm;
+
+/* LABHA Landing Page Utilities */
+
+/* Display typography */
+.display-font {
+  font-family: var(--font-display);
+}
+
+/* Financial number alignment */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surface card */
+.surface {
+  background-color: var(--color-surface-container-lowest);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 4px 20px rgba(17, 19, 24, 0.04);
+}
+
+/* Primary button */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 200ms ease;
+}
+
+.btn-primary:hover {
+  background-color: #172c68;
+  border-color: #172c68;
+  transform: translateY(-1px);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* Secondary button */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: white;
+  color: var(--color-primary);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 200ms ease;
+}
+
+.btn-secondary:hover {
+  background-color: var(--color-primary-container);
+  border-color: var(--color-primary);
+}
+
+/* Landing page entry animation */
+.fade-in {
+  animation: landingFadeIn 700ms ease both;
+}
+
+@keyframes landingFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
   }
 
-  .display-font {
-    @apply font-display text-ink;
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respect reduced motion settings */
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
   }
 
-  .label {
-    @apply mb-2 text-sm font-medium text-ink;
-  }
-
-  .field {
-    @apply mt-2 w-full rounded-lg border border-line bg-white px-4 py-3 text-sm text-ink outline-none transition;
-  }
-
-  .field:focus {
-    @apply border-primary ring-2 ring-primary/10;
-  }
-
-  .field::placeholder {
-    @apply text-muted;
-  }
-
-  .btn-primary {
-    @apply rounded-lg bg-primary font-semibold text-white transition hover:bg-primary/90;
+  .btn-primary,
+  .btn-secondary {
+    transition: none;
   }
 }

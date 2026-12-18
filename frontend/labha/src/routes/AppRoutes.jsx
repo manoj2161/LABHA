@@ -6,10 +6,10 @@ import ProtectedRoute from "./ProtectedRoute.jsx";
 import AuthLayout from "../components/layout/AuthLayout.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
 
-import Landing from "../Pages/public/Landing.jsx";
+import LandingPage from "../Pages/public/LandingPage.jsx";
 import AuthPage from "../Pages/public/AuthPage.jsx";
-import TermsOfService from "../Pages/public/TermsOfService.jsx";
 import PrivacyPolicy from "../Pages/public/PrivacyPolicy.jsx";
+import TermsOfService from "../Pages/public/TermsOfService.jsx";
 
 import Dashboard from "../Pages/protected/Dashboard.jsx";
 import Transactions from "../Pages/protected/Transactions.jsx";
@@ -23,23 +23,22 @@ import Settings from "../Pages/protected/Settings.jsx";
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Public Landing Page */}
-      <Route path="/" element={<Landing />} />
+      {/* Public landing page */}
+      <Route path="/" element={<LandingPage />} />
 
-      {/* Public Legal Pages */}
-      <Route path="/terms" element={<TermsOfService />} />
+      {/* Public legal pages */}
       <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+      <Route path="/terms-of-service" element={<TermsOfService />} />
 
-      {/* Public Authentication Routes */}
+      {/* Authentication routes */}
       <Route element={<PublicRoute />}>
         <Route element={<AuthLayout />}>
-          <Route path="/auth" element={<AuthPage />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
         </Route>
       </Route>
 
-      {/* Protected Application Routes */}
+      {/* Protected application routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
@@ -53,7 +52,7 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
-      {/* Unknown Routes Redirect to Landing Page */}
+      {/* Redirect unknown routes */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
