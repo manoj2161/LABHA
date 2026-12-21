@@ -31,7 +31,7 @@ const app = express();
 // Allowed frontend origins
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://labha-omega.vercel.app",
+  "https://labha-money.vercel.app",
 ];
 
 // Middleware
