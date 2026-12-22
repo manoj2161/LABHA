@@ -279,7 +279,6 @@ export default function LandingPage() {
                 </span>
               </div>
             </div>
-
             {/* Dashboard Preview */}
             <div className="fade-in mx-auto w-full max-w-[490px] md:ml-auto">
               <div className="surface rounded-xl p-4 shadow-xl shadow-slate-900/5 sm:p-5">
