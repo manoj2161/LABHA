@@ -2,7 +2,7 @@ import Account from "../models/Account.js";
 import Transaction from "../models/Transaction.js";
 import getAccountBalances from "../utils/accountBalance.js";
 
-const validAccountTypes = ["cash", "bank", "upi", "wallet"];
+const validAccountTypes = ["cash", "bank", "upi", "wallet", "creditCard"];
 
 const isValidAccountName = (name) => {
   return (
@@ -21,10 +21,73 @@ const isValidOpeningBalance = (balance) => {
   );
 };
 
+const isValidCreditLimit = (limit) => {
+  return (
+    (typeof limit === "number" ||
+      (typeof limit === "string" && limit.trim() !== "")) &&
+    Number.isFinite(Number(limit)) &&
+    Number(limit) > 0
+  );
+};
+
+const isValidBillingDay = (day) => {
+  return (
+    (typeof day === "number" ||
+      (typeof day === "string" && day.trim() !== "")) &&
+    Number.isInteger(Number(day)) &&
+    Number(day) >= 1 &&
+    Number(day) <= 31
+  );
+};
+
+const isValidLastFourDigits = (digits) => {
+  return digits === null || /^\d{4}$/.test(digits);
+};
+
+const validateCreditCardDetails = (details) => {
+  if (!isValidCreditLimit(details.creditLimit)) {
+    return "Credit limit must be a valid number greater than zero";
+  }
+
+  if (
+    details.billingCycleDay !== undefined &&
+    details.billingCycleDay !== null &&
+    !isValidBillingDay(details.billingCycleDay)
+  ) {
+    return "Billing cycle day must be between 1 and 31";
+  }
+
+  if (
+    details.paymentDueDay !== undefined &&
+    details.paymentDueDay !== null &&
+    !isValidBillingDay(details.paymentDueDay)
+  ) {
+    return "Payment due day must be between 1 and 31";
+  }
+
+  if (
+    details.lastFourDigits !== undefined &&
+    details.lastFourDigits !== null &&
+    !isValidLastFourDigits(details.lastFourDigits)
+  ) {
+    return "Last four digits must contain exactly four numbers";
+  }
+
+  return null;
+};
+
 // Create a new financial account
 export const createAccount = async (req, res) => {
   try {
-    const { name, type, openingBalance } = req.body;
+    const {
+      name,
+      type,
+      openingBalance,
+      creditLimit,
+      billingCycleDay,
+      paymentDueDay,
+      lastFourDigits,
+    } = req.body;
 
     // Check required fields
     if (!name || !type) {
@@ -61,12 +124,40 @@ export const createAccount = async (req, res) => {
       });
     }
 
+    // Validate credit card details
+    if (type === "creditCard") {
+      const validationError = validateCreditCardDetails({
+        creditLimit,
+        billingCycleDay,
+        paymentDueDay,
+        lastFourDigits,
+      });
+
+      if (validationError) {
+        return res.status(400).json({
+          success: false,
+          message: validationError,
+        });
+      }
+    }
+
     // Create account
     const account = await Account.create({
       user: req.user._id,
       name: name.trim(),
       type,
       openingBalance: openingBalance === undefined ? 0 : Number(openingBalance),
+      creditLimit: type === "creditCard" ? Number(creditLimit) : null,
+      billingCycleDay:
+        type === "creditCard" && billingCycleDay !== undefined
+          ? Number(billingCycleDay)
+          : null,
+      paymentDueDay:
+        type === "creditCard" && paymentDueDay !== undefined
+          ? Number(paymentDueDay)
+          : null,
+      lastFourDigits:
+        type === "creditCard" && lastFourDigits ? lastFourDigits : null,
     });
 
     return res.status(201).json({
@@ -158,7 +249,15 @@ export const getAccountById = async (req, res) => {
 // Update an account
 export const updateAccount = async (req, res) => {
   try {
-    const { name, type, openingBalance } = req.body;
+    const {
+      name,
+      type,
+      openingBalance,
+      creditLimit,
+      billingCycleDay,
+      paymentDueDay,
+      lastFourDigits,
+    } = req.body;
 
     if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) {
       return res.status(400).json({
@@ -201,6 +300,21 @@ export const updateAccount = async (req, res) => {
         });
       }
 
+      // Prevent changing account type after transactions exist
+      if (type !== account.type) {
+        const existingTransaction = await Transaction.findOne({
+          user: req.user._id,
+          $or: [{ account: account._id }, { toAccount: account._id }],
+        });
+
+        if (existingTransaction) {
+          return res.status(400).json({
+            success: false,
+            message: "Account type cannot be changed after transactions exist",
+          });
+        }
+      }
+
       account.type = type;
     }
 
@@ -226,6 +340,54 @@ export const updateAccount = async (req, res) => {
       }
 
       account.openingBalance = Number(openingBalance);
+    }
+
+    // Update credit card details
+    if (account.type === "creditCard") {
+      const updatedCreditCardDetails = {
+        creditLimit:
+          creditLimit !== undefined ? creditLimit : account.creditLimit,
+        billingCycleDay:
+          billingCycleDay !== undefined
+            ? billingCycleDay
+            : account.billingCycleDay,
+        paymentDueDay:
+          paymentDueDay !== undefined ? paymentDueDay : account.paymentDueDay,
+        lastFourDigits:
+          lastFourDigits !== undefined
+            ? lastFourDigits
+            : account.lastFourDigits,
+      };
+
+      const validationError = validateCreditCardDetails(
+        updatedCreditCardDetails,
+      );
+
+      if (validationError) {
+        return res.status(400).json({
+          success: false,
+          message: validationError,
+        });
+      }
+
+      account.creditLimit = Number(updatedCreditCardDetails.creditLimit);
+
+      account.billingCycleDay =
+        updatedCreditCardDetails.billingCycleDay === null
+          ? null
+          : Number(updatedCreditCardDetails.billingCycleDay);
+
+      account.paymentDueDay =
+        updatedCreditCardDetails.paymentDueDay === null
+          ? null
+          : Number(updatedCreditCardDetails.paymentDueDay);
+
+      account.lastFourDigits = updatedCreditCardDetails.lastFourDigits || null;
+    } else {
+      account.creditLimit = null;
+      account.billingCycleDay = null;
+      account.paymentDueDay = null;
+      account.lastFourDigits = null;
     }
 
     await account.save();

@@ -115,9 +115,9 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden bg-surface text-on-surface">
       <SEO
-        title="LABHA - Personal Finance & Expense Tracker"
-        description="Manage your money smarter with LABHA. Track income, expenses, budgets, bank accounts, cash balances, savings, and lending in one simple personal finance dashboard."
-        canonical="https://YOUR-DOMAIN.com/"
+        title="LABHA – Personal Expense Tracker & Budget Planner"
+        description="Track daily expenses, manage monthly budgets, organize income and accounts, and understand your spending with LABHA, a personal finance and expense tracker."
+        canonical="https://labha-money.vercel.app/"
       />
 
       {/* Fixed Header */}
@@ -238,16 +238,17 @@ export default function LandingPage() {
               </span>
 
               <h1 className="display-font mt-7 max-w-xl text-4xl font-semibold leading-[1.12] tracking-tight sm:text-5xl lg:text-[64px]">
-                Take Control of Your{" "}
+                Your Personal Finance & Expense Tracker{" "}
                 <span className="relative text-primary">
-                  Money.
+                  LABHA.
                   <span className="absolute -bottom-1 left-0 h-1 w-3/4 rounded-full bg-primary/15" />
                 </span>
               </h1>
 
               <p className="mt-6 max-w-lg text-sm leading-7 text-on-surface-variant sm:text-base sm:leading-8">
-                A calmer way to track your spending, manage budgets, organize
-                accounts, and make more informed financial decisions.
+                Track daily expenses, manage monthly budgets, organize income
+                and bank accounts, and review your spending in one simple
+                personal finance dashboard.
               </p>
 
               <div className="mt-9 flex flex-wrap gap-3">
@@ -279,7 +280,6 @@ export default function LandingPage() {
                 </span>
               </div>
             </div>
-
             {/* Dashboard Preview */}
             <div className="fade-in mx-auto w-full max-w-[490px] md:ml-auto">
               <div className="surface rounded-xl p-4 shadow-xl shadow-slate-900/5 sm:p-5">
@@ -421,7 +421,7 @@ export default function LandingPage() {
               </span>
 
               <h2 className="display-font mt-5 text-3xl font-semibold leading-tight sm:text-4xl">
-                Everything You Need to Manage Your Money
+                Track Expenses, Plan Budgets, and Manage Your Money
               </h2>
 
               <p className="mt-5 text-sm leading-7 text-on-surface-variant sm:text-base sm:leading-8">

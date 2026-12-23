@@ -21,7 +21,7 @@ const accountSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ["cash", "bank", "upi", "wallet"],
+      enum: ["cash", "bank", "upi", "wallet", "creditCard"],
     },
 
     // Balance when the account is first created
@@ -30,6 +30,33 @@ const accountSchema = new mongoose.Schema(
       required: true,
       default: 0,
       min: 0,
+    },
+
+    // Credit card specific information
+    creditLimit: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+
+    billingCycleDay: {
+      type: Number,
+      min: 1,
+      max: 31,
+      default: null,
+    },
+
+    paymentDueDay: {
+      type: Number,
+      min: 1,
+      max: 31,
+      default: null,
+    },
+
+    lastFourDigits: {
+      type: String,
+      match: /^\d{4}$/,
+      default: null,
     },
 
     // Account status

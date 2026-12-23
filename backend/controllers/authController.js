@@ -1,5 +1,7 @@
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
+import createDefaultCategories from "../utils/defaultCategories.js";
+
 export const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -31,8 +33,11 @@ export const registerUser = async (req, res) => {
       password,
     });
 
+    // Sync default categories and subcategories
+    await createDefaultCategories(user._id);
+
     // Send response without password
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Account created successfully",
       user: {
@@ -44,7 +49,7 @@ export const registerUser = async (req, res) => {
   } catch (error) {
     console.error("Registration error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong during registration",
     });
@@ -86,6 +91,9 @@ export const loginUser = async (req, res) => {
       });
     }
 
+    // Sync default categories for existing users
+    await createDefaultCategories(user._id);
+
     // Generate JWT token
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: "7d",
@@ -100,7 +108,7 @@ export const loginUser = async (req, res) => {
     });
 
     // Send successful login response
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Login successful",
       user: {
@@ -112,13 +120,12 @@ export const loginUser = async (req, res) => {
   } catch (error) {
     console.error("Login error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Something went wrong during login",
     });
   }
 };
-
 
 export const logoutUser = (req, res) => {
   res.clearCookie("token", {
@@ -127,15 +134,14 @@ export const logoutUser = (req, res) => {
     sameSite: "lax",
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     message: "Logout successful",
   });
 };
 
-
 export const getCurrentUser = async (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     user: {
       id: req.user._id,

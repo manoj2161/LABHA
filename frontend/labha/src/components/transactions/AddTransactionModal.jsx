@@ -1,6 +1,5 @@
-
 import { useEffect, useState } from "react";
-import { X, TrendingUp, TrendingDown, Plus } from "lucide-react";
+import { X, TrendingUp, TrendingDown, Plus, CreditCard } from "lucide-react";
 
 import api from "../../api/axios";
 
@@ -35,11 +34,20 @@ export default function AddTransactionModal({ onClose, onAdd }) {
 
   const isIncome = type === "income";
 
-  const selectedCategory = categories.find(
-    (item) => item._id === category,
+  // Credit cards can only be used for expenses.
+  const availableAccounts = accounts.filter((item) =>
+    isIncome ? item.type !== "creditCard" : true,
   );
 
-  // Fetch accounts and categories.
+  const selectedAccount = availableAccounts.find(
+    (item) => item._id === account,
+  );
+
+  const isCreditCard = selectedAccount?.type === "creditCard";
+
+  const selectedCategory = categories.find((item) => item._id === category);
+
+  // Fetch accounts and categories whenever transaction type changes.
   useEffect(() => {
     let isMounted = true;
 
@@ -60,10 +68,14 @@ export default function AddTransactionModal({ onClose, onAdd }) {
         const fetchedAccounts = accountResponse.data.accounts || [];
         const fetchedCategories = categoryResponse.data.categories || [];
 
+        const validAccounts = fetchedAccounts.filter((item) =>
+          type === "income" ? item.type !== "creditCard" : true,
+        );
+
         setAccounts(fetchedAccounts);
         setCategories(fetchedCategories);
 
-        setAccount(fetchedAccounts[0]?._id || "");
+        setAccount(validAccounts[0]?._id || "");
         setCategory(fetchedCategories[0]?._id || "");
         setSubcategory("");
       } catch (err) {
@@ -100,6 +112,7 @@ export default function AddTransactionModal({ onClose, onAdd }) {
     setType(newType);
     setCategory("");
     setSubcategory("");
+    setAccount("");
     setTitle("");
     setError("");
 
@@ -129,7 +142,6 @@ export default function AddTransactionModal({ onClose, onAdd }) {
 
       const createdCategory = createResponse.data.category;
 
-      // Fetch updated categories.
       const response = await api.get("/categories", {
         params: { type },
       });
@@ -138,7 +150,6 @@ export default function AddTransactionModal({ onClose, onAdd }) {
 
       setCategories(updatedCategories);
 
-      // Select the newly created category.
       const newCategory = updatedCategories.find(
         (item) =>
           item._id === createdCategory?._id ||
@@ -188,7 +199,6 @@ export default function AddTransactionModal({ onClose, onAdd }) {
 
       const createdSubcategory = createResponse.data.category;
 
-      // Fetch updated categories.
       const response = await api.get("/categories", {
         params: { type },
       });
@@ -197,7 +207,6 @@ export default function AddTransactionModal({ onClose, onAdd }) {
 
       setCategories(updatedCategories);
 
-      // Find the newly created subcategory.
       const updatedParent = updatedCategories.find(
         (item) => item._id === category,
       );
@@ -233,13 +242,24 @@ export default function AddTransactionModal({ onClose, onAdd }) {
       return;
     }
 
-    if (!amount || Number(amount) <= 0) {
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       setError("Please enter a valid amount.");
       return;
     }
 
     if (!account) {
       setError("Please select an account.");
+      return;
+    }
+
+    const validAccount = availableAccounts.find((item) => item._id === account);
+
+    if (!validAccount) {
+      setError(
+        isIncome
+          ? "Please select a valid deposit account. Credit cards cannot receive income."
+          : "Please select a valid account.",
+      );
       return;
     }
 
@@ -282,7 +302,6 @@ export default function AddTransactionModal({ onClose, onAdd }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto scrollbar-hide rounded-2xl border border-line bg-card shadow-2xl">
-
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line p-5">
           <div>
@@ -307,9 +326,7 @@ export default function AddTransactionModal({ onClose, onAdd }) {
           </button>
         </div>
 
-        {/* Only one form in this modal */}
         <form onSubmit={handleSubmit} className="space-y-5 p-5">
-
           {/* Transaction Type */}
           <div className="grid grid-cols-2 gap-3 rounded-xl bg-background p-1.5">
             <button
@@ -557,9 +574,7 @@ export default function AddTransactionModal({ onClose, onAdd }) {
                       disabled={creatingSubcategory}
                       className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                     >
-                      {creatingSubcategory
-                        ? "Creating..."
-                        : "Save Subcategory"}
+                      {creatingSubcategory ? "Creating..." : "Save Subcategory"}
                     </button>
                   </div>
                 </div>
@@ -577,9 +592,9 @@ export default function AddTransactionModal({ onClose, onAdd }) {
               required
               value={account}
               onChange={(e) => setAccount(e.target.value)}
-              disabled={loading || accounts.length === 0}
+              disabled={loading || availableAccounts.length === 0}
               className={`${inputClass} ${
-                loading || accounts.length === 0
+                loading || availableAccounts.length === 0
                   ? "cursor-not-allowed opacity-60"
                   : "cursor-pointer"
               }`}
@@ -587,17 +602,53 @@ export default function AddTransactionModal({ onClose, onAdd }) {
               <option value="">
                 {loading
                   ? "Loading Accounts..."
-                  : accounts.length === 0
+                  : availableAccounts.length === 0
                     ? "No Accounts Available"
                     : "Select Account"}
               </option>
 
-              {accounts.map((item) => (
+              {availableAccounts.map((item) => (
                 <option key={item._id} value={item._id}>
                   {item.name}
+                  {item.type === "creditCard" ? " (Credit Card)" : ""}
                 </option>
               ))}
             </select>
+
+            {/* Credit Card Information */}
+            {!isIncome && isCreditCard && (
+              <div className="mt-3 flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-800">
+                <CreditCard size={20} className="mt-0.5 shrink-0" />
+
+                <div>
+                  <p className="text-sm font-semibold">Credit Card Expense</p>
+
+                  <p className="mt-1 text-xs leading-relaxed">
+                    This purchase will increase your credit card outstanding
+                    balance. It will not reduce your bank account balance.
+                    Record your card bill payment separately as a transfer from
+                    your bank account to this credit card.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* General Credit Card Information */}
+            {!isIncome &&
+              !isCreditCard &&
+              accounts.some((item) => item.type === "creditCard") && (
+                <p className="mt-2 text-xs text-muted">
+                  You can also select a credit card to record a card purchase.
+                  Card payments should be recorded as transfers.
+                </p>
+              )}
+
+            {isIncome &&
+              accounts.some((item) => item.type === "creditCard") && (
+                <p className="mt-2 text-xs text-muted">
+                  Credit cards cannot be selected for income transactions.
+                </p>
+              )}
           </div>
 
           {/* Date */}
@@ -651,7 +702,7 @@ export default function AddTransactionModal({ onClose, onAdd }) {
                 saving ||
                 creatingCategory ||
                 creatingSubcategory ||
-                accounts.length === 0 ||
+                availableAccounts.length === 0 ||
                 !category
               }
               className={`flex-1 rounded-xl px-4 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${

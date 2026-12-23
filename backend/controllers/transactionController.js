@@ -1,6 +1,7 @@
 import Transaction from "../models/Transaction.js";
 import Account from "../models/Account.js";
 import Category from "../models/Category.js";
+import getAccountBalances from "../utils/accountBalance.js";
 
 import {
   isValidId,
@@ -77,6 +78,16 @@ export const createTransaction = async (req, res) => {
       });
     }
 
+    // Credit cards cannot be used for income
+    if (type === "income" && sourceAccount.type === "creditCard") {
+      return res.status(400).json({
+        success: false,
+        message: "Income cannot be added to a credit card account",
+      });
+    }
+
+    let destinationAccount = null;
+
     // Validate transfer accounts
     if (type === "transfer") {
       if (!toAccount) {
@@ -100,7 +111,7 @@ export const createTransaction = async (req, res) => {
         });
       }
 
-      const destinationAccount = await Account.findOne({
+      destinationAccount = await Account.findOne({
         _id: toAccount,
         user: req.user._id,
         isActive: true,
@@ -110,6 +121,14 @@ export const createTransaction = async (req, res) => {
         return res.status(404).json({
           success: false,
           message: "Destination account not found",
+        });
+      }
+
+      // Credit cards cannot be the source of a transfer
+      if (sourceAccount.type === "creditCard") {
+        return res.status(400).json({
+          success: false,
+          message: "Credit cards cannot be used as transfer source accounts",
         });
       }
     }
@@ -168,6 +187,24 @@ export const createTransaction = async (req, res) => {
             message: "Invalid subcategory for this category",
           });
         }
+      }
+    }
+
+    // Check credit limit for credit card expenses
+    if (type === "expense" && sourceAccount.type === "creditCard") {
+      const [cardBalance] = await getAccountBalances(
+        [sourceAccount],
+        req.user._id,
+      );
+
+      if (
+        cardBalance.availableCredit !== null &&
+        Number(amount) > cardBalance.availableCredit
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient available credit. Available credit: ${cardBalance.availableCredit}`,
+        });
       }
     }
 
@@ -349,13 +386,13 @@ export const updateTransaction = async (req, res) => {
         });
       }
 
-      const sourceAccount = await Account.findOne({
+      const updatedSourceAccount = await Account.findOne({
         _id: account,
         user: req.user._id,
         isActive: true,
       });
 
-      if (!sourceAccount) {
+      if (!updatedSourceAccount) {
         return res.status(404).json({
           success: false,
           message: "Account not found",
@@ -363,6 +400,28 @@ export const updateTransaction = async (req, res) => {
       }
 
       transaction.account = account;
+    }
+
+    // Get the effective source account
+    const sourceAccount = await Account.findOne({
+      _id: transaction.account,
+      user: req.user._id,
+      isActive: true,
+    });
+
+    if (!sourceAccount) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found",
+      });
+    }
+
+    // Credit cards cannot be used for income
+    if (transaction.type === "income" && sourceAccount.type === "creditCard") {
+      return res.status(400).json({
+        success: false,
+        message: "Income cannot be added to a credit card account",
+      });
     }
 
     // Validate transfer destination
@@ -390,6 +449,14 @@ export const updateTransaction = async (req, res) => {
         return res.status(400).json({
           success: false,
           message: "Source and destination accounts cannot be the same",
+        });
+      }
+
+      // Source cannot be a credit card
+      if (sourceAccount.type === "creditCard") {
+        return res.status(400).json({
+          success: false,
+          message: "Credit cards cannot be used as transfer source accounts",
         });
       }
 
@@ -465,6 +532,25 @@ export const updateTransaction = async (req, res) => {
             message: "Invalid subcategory",
           });
         }
+      }
+    }
+
+    // Check credit limit when updating a credit card expense
+    if (transaction.type === "expense" && sourceAccount.type === "creditCard") {
+      const [cardBalance] = await getAccountBalances(
+        [sourceAccount],
+        req.user._id,
+        transaction._id,
+      );
+
+      if (
+        cardBalance.availableCredit !== null &&
+        transaction.amount > cardBalance.availableCredit
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient available credit. Available credit: ${cardBalance.availableCredit}`,
+        });
       }
     }
 
