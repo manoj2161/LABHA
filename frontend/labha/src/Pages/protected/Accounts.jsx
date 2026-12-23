@@ -19,25 +19,24 @@ import {
 import api from "../../api/axios";
 import ScrollReveal from "../../components/common/ScrollReveal.jsx";
 
-// Account types used by the backend
 const accountTypes = [
   { label: "Bank", value: "bank" },
   { label: "UPI", value: "upi" },
   { label: "Wallet", value: "wallet" },
   { label: "Cash", value: "cash" },
+  { label: "Credit Card", value: "creditCard" },
 ];
 
-// Currency formatter
 function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+  return `₹${Number(amount || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 }
 
-// Convert backend account type to UI label
 function getAccountTypeLabel(type) {
   return accountTypes.find((item) => item.value === type)?.label || type;
 }
 
-// Get account icon
 function getAccountIcon(type) {
   switch (type) {
     case "bank":
@@ -48,12 +47,13 @@ function getAccountIcon(type) {
       return Wallet;
     case "cash":
       return Banknote;
-    default:
+    case "creditCard":
       return CreditCard;
+    default:
+      return Wallet;
   }
 }
 
-// Get account icon background
 function getAccountColor(type) {
   switch (type) {
     case "bank":
@@ -64,12 +64,13 @@ function getAccountColor(type) {
       return "bg-orange-100 text-orange-600";
     case "cash":
       return "bg-green-100 text-green-600";
+    case "creditCard":
+      return "bg-red-100 text-red-600";
     default:
       return "bg-gray-100 text-gray-600";
   }
 }
 
-// Summary card
 function SummaryCard({ title, amount, description, icon: Icon, iconColor }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -83,17 +84,29 @@ function SummaryCard({ title, amount, description, icon: Icon, iconColor }) {
         </div>
       </div>
 
-      <h3 className="text-2xl font-semibold text-on-surface mt-4">{amount}</h3>
+      <h3 className="text-2xl font-semibold text-on-surface mt-4">
+        {formatCurrency(amount)}
+      </h3>
 
       <p className="text-xs text-on-surface-variant mt-2">{description}</p>
     </div>
   );
 }
 
-// Account card
 function AccountCard({ account, onEdit, onDelete }) {
   const Icon = getAccountIcon(account.type);
   const [showMenu, setShowMenu] = useState(false);
+
+  const isCreditCard = account.type === "creditCard";
+
+  const outstandingBalance = Number(
+    account.outstandingBalance ?? account.currentBalance ?? 0,
+  );
+
+  const availableCredit = Number(
+    account.availableCredit ??
+      Math.max(0, Number(account.creditLimit || 0) - outstandingBalance),
+  );
 
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -106,6 +119,7 @@ function AccountCard({ account, onEdit, onDelete }) {
 
         <div className="relative">
           <button
+            type="button"
             onClick={() => setShowMenu(!showMenu)}
             aria-label={`Account options for ${account.name}`}
             className="w-9 h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container transition"
@@ -116,6 +130,7 @@ function AccountCard({ account, onEdit, onDelete }) {
           {showMenu && (
             <>
               <button
+                type="button"
                 className="fixed inset-0 z-10 cursor-default"
                 aria-label="Close account menu"
                 onClick={() => setShowMenu(false)}
@@ -123,6 +138,7 @@ function AccountCard({ account, onEdit, onDelete }) {
 
               <div className="absolute right-0 top-10 z-20 w-44 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-1">
                 <button
+                  type="button"
                   onClick={() => {
                     setShowMenu(false);
                     onEdit(account);
@@ -134,6 +150,7 @@ function AccountCard({ account, onEdit, onDelete }) {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => {
                     setShowMenu(false);
                     onDelete(account);
@@ -160,16 +177,64 @@ function AccountCard({ account, onEdit, onDelete }) {
       </div>
 
       <div className="border-t border-outline-variant mt-5 pt-4">
-        <p className="text-xs text-on-surface-variant">Available balance</p>
+        {isCreditCard ? (
+          <>
+            <p className="text-xs text-on-surface-variant">
+              Outstanding Balance
+            </p>
 
-        <p className="text-xl font-semibold text-on-surface mt-1">
-          {formatCurrency(account.currentBalance)}
-        </p>
+            <p className="text-xl font-semibold text-red-600 mt-1">
+              {formatCurrency(outstandingBalance)}
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div className="flex justify-between gap-2 text-sm">
+                <span className="text-on-surface-variant">Credit Limit</span>
+                <span className="font-medium text-on-surface">
+                  {formatCurrency(account.creditLimit)}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-2 text-sm">
+                <span className="text-on-surface-variant">
+                  Available Credit
+                </span>
+                <span className="font-medium text-green-600">
+                  {formatCurrency(availableCredit)}
+                </span>
+              </div>
+
+              {account.lastFourDigits && (
+                <p className="text-xs text-on-surface-variant">
+                  Card ending in •••• {account.lastFourDigits}
+                </p>
+              )}
+
+              {account.billingCycleDay && (
+                <p className="text-xs text-on-surface-variant">
+                  Billing Cycle: Day {account.billingCycleDay}
+                </p>
+              )}
+
+              {account.paymentDueDay && (
+                <p className="text-xs text-on-surface-variant">
+                  Payment Due: Day {account.paymentDueDay}
+                </p>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-xs text-on-surface-variant">Available Balance</p>
+
+            <p className="text-xl font-semibold text-on-surface mt-1">
+              {formatCurrency(account.currentBalance)}
+            </p>
+          </>
+        )}
 
         <div className="flex items-center justify-between mt-4">
-          <span className="text-xs text-on-surface-variant">
-            {getAccountTypeLabel(account.type)}
-          </span>
+          <span className="text-xs text-on-surface-variant">Account Type</span>
 
           <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant">
             {getAccountTypeLabel(account.type)}
@@ -180,27 +245,104 @@ function AccountCard({ account, onEdit, onDelete }) {
   );
 }
 
-// Add or edit account modal
 function AccountModal({ account, onClose, onSave, saving, error }) {
   const [name, setName] = useState(account?.name || "");
   const [type, setType] = useState(account?.type || "bank");
+
   const [balance, setBalance] = useState(
     account ? String(account.openingBalance || 0) : "0",
   );
 
+  const [creditLimit, setCreditLimit] = useState(
+    account?.creditLimit != null ? String(account.creditLimit) : "",
+  );
+
+  const [billingCycleDay, setBillingCycleDay] = useState(
+    account?.billingCycleDay != null ? String(account.billingCycleDay) : "",
+  );
+
+  const [paymentDueDay, setPaymentDueDay] = useState(
+    account?.paymentDueDay != null ? String(account.paymentDueDay) : "",
+  );
+
+  const [lastFourDigits, setLastFourDigits] = useState(
+    account?.lastFourDigits || "",
+  );
+
+  const [validationError, setValidationError] = useState("");
+
+  const isCreditCard = type === "creditCard";
+
   function handleSubmit(event) {
     event.preventDefault();
+    setValidationError("");
 
-    if (!name.trim() || balance === "" || Number(balance) < 0) {
+    if (!name.trim()) {
+      setValidationError("Please enter an account name.");
       return;
     }
 
-    onSave({
+    if (
+      balance === "" ||
+      !Number.isFinite(Number(balance)) ||
+      Number(balance) < 0
+    ) {
+      setValidationError("Please enter a valid opening balance.");
+      return;
+    }
+
+    if (isCreditCard && (creditLimit === "" || Number(creditLimit) <= 0)) {
+      setValidationError("Please enter a valid credit limit.");
+      return;
+    }
+
+    if (
+      isCreditCard &&
+      billingCycleDay !== "" &&
+      (Number(billingCycleDay) < 1 || Number(billingCycleDay) > 31)
+    ) {
+      setValidationError("Billing cycle day must be between 1 and 31.");
+      return;
+    }
+
+    if (
+      isCreditCard &&
+      paymentDueDay !== "" &&
+      (Number(paymentDueDay) < 1 || Number(paymentDueDay) > 31)
+    ) {
+      setValidationError("Payment due day must be between 1 and 31.");
+      return;
+    }
+
+    if (
+      isCreditCard &&
+      lastFourDigits !== "" &&
+      !/^\d{4}$/.test(lastFourDigits)
+    ) {
+      setValidationError("Card digits must contain exactly 4 numbers.");
+      return;
+    }
+
+    const accountData = {
       name: name.trim(),
       type,
       openingBalance: Number(balance),
-    });
+    };
+
+    if (isCreditCard) {
+      accountData.creditLimit = Number(creditLimit);
+      accountData.billingCycleDay =
+        billingCycleDay === "" ? null : Number(billingCycleDay);
+      accountData.paymentDueDay =
+        paymentDueDay === "" ? null : Number(paymentDueDay);
+      accountData.lastFourDigits = lastFourDigits || null;
+    }
+
+    onSave(accountData);
   }
+
+  const inputClass =
+    "w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary";
 
   return (
     <div
@@ -208,7 +350,7 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-xl p-6"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest rounded-2xl shadow-xl p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
@@ -243,9 +385,11 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. SBI Savings"
+              placeholder={
+                isCreditCard ? "e.g. HDFC Credit Card" : "e.g. SBI Savings"
+              }
               required
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              className={inputClass}
             />
           </div>
 
@@ -257,7 +401,7 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
             <select
               value={type}
               onChange={(event) => setType(event.target.value)}
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+              className={`${inputClass} bg-surface-container-lowest`}
             >
               {accountTypes.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -269,7 +413,7 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
 
           <div>
             <label className="block text-sm font-medium text-on-surface mb-2">
-              Opening Balance
+              {isCreditCard ? "Opening Outstanding Balance" : "Opening Balance"}
             </label>
 
             <input
@@ -279,15 +423,103 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
               value={balance}
               onChange={(event) => setBalance(event.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              className={inputClass}
             />
 
             <p className="text-xs text-on-surface-variant mt-1">
-              The starting balance before recorded transactions.
+              {isCreditCard
+                ? "Enter the existing outstanding amount on this card."
+                : "The starting balance before recorded transactions."}
             </p>
           </div>
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {isCreditCard && (
+            <div className="space-y-4 rounded-xl border border-red-100 bg-red-50/50 p-4">
+              <div className="flex items-center gap-2 text-red-600">
+                <CreditCard size={18} />
+                <h3 className="text-sm font-semibold">Credit Card Details</h3>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-on-surface mb-2">
+                  Credit Limit
+                </label>
+
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={creditLimit}
+                  onChange={(event) => setCreditLimit(event.target.value)}
+                  placeholder="e.g. 50000"
+                  required
+                  className={`${inputClass} bg-surface-container-lowest`}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-on-surface mb-2">
+                  Billing Cycle Day
+                </label>
+
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={billingCycleDay}
+                  onChange={(event) => setBillingCycleDay(event.target.value)}
+                  placeholder="e.g. 5"
+                  className={`${inputClass} bg-surface-container-lowest`}
+                />
+
+                <p className="text-xs text-on-surface-variant mt-1">
+                  Day of the month your card statement is generated.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-on-surface mb-2">
+                  Payment Due Day
+                </label>
+
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={paymentDueDay}
+                  onChange={(event) => setPaymentDueDay(event.target.value)}
+                  placeholder="e.g. 20"
+                  className={`${inputClass} bg-surface-container-lowest`}
+                />
+
+                <p className="text-xs text-on-surface-variant mt-1">
+                  Day of the month your card payment is due.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-on-surface mb-2">
+                  Last 4 Digits (Optional)
+                </label>
+
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength="4"
+                  value={lastFourDigits}
+                  onChange={(event) =>
+                    setLastFourDigits(event.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="e.g. 4821"
+                  className={`${inputClass} bg-surface-container-lowest`}
+                />
+              </div>
+            </div>
+          )}
+
+          {(validationError || error) && (
+            <p className="text-sm text-red-500">{validationError || error}</p>
+          )}
 
           <div className="flex gap-3 pt-2">
             <button
@@ -312,27 +544,30 @@ function AccountModal({ account, onClose, onSave, saving, error }) {
   );
 }
 
-// Transfer money modal
 function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
 
+  const sourceAccounts = accounts.filter(
+    (account) => account.type !== "creditCard",
+  );
+
+  const destinationAccounts = accounts.filter(
+    (account) => account._id !== from,
+  );
+
   function handleSubmit(event) {
     event.preventDefault();
 
     const transferAmount = Number(amount);
 
-    if (!from || !to) {
+    if (!from || !to || from === to) {
       return;
     }
 
-    if (from === to) {
-      return;
-    }
-
-    if (!transferAmount || transferAmount <= 0) {
+    if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
       return;
     }
 
@@ -344,13 +579,16 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
     });
   }
 
+  const inputClass =
+    "w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-xl p-6"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest rounded-2xl shadow-xl p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
@@ -360,7 +598,7 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
             </h2>
 
             <p className="text-sm text-on-surface-variant mt-1">
-              Move money between your accounts.
+              Move money between accounts or repay a credit card.
             </p>
           </div>
 
@@ -381,13 +619,18 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
 
             <select
               value={from}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) => {
+                setFrom(event.target.value);
+                if (event.target.value === to) {
+                  setTo("");
+                }
+              }}
               required
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+              className={inputClass}
             >
               <option value="">Select source account</option>
 
-              {accounts.map((account) => (
+              {sourceAccounts.map((account) => (
                 <option key={account._id} value={account._id}>
                   {account.name} — {formatCurrency(account.currentBalance)}
                 </option>
@@ -410,13 +653,16 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
               value={to}
               onChange={(event) => setTo(event.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus:border-primary"
+              className={inputClass}
             >
               <option value="">Select destination account</option>
 
-              {accounts.map((account) => (
+              {destinationAccounts.map((account) => (
                 <option key={account._id} value={account._id}>
                   {account.name}
+                  {account.type === "creditCard"
+                    ? " · Credit Card Repayment"
+                    : ""}
                 </option>
               ))}
             </select>
@@ -435,7 +681,7 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
               onChange={(event) => setAmount(event.target.value)}
               required
               placeholder="Enter amount"
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              className={inputClass}
             />
           </div>
 
@@ -448,8 +694,8 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
               type="text"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="e.g. Bank to cash"
-              className="w-full px-3 py-2.5 rounded-lg border border-outline-variant bg-transparent text-on-surface outline-none focus:border-primary"
+              placeholder="e.g. Credit card bill payment"
+              className={inputClass}
             />
           </div>
 
@@ -466,7 +712,7 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !from || !to || from === to}
               className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
             >
               {saving ? "Transferring..." : "Transfer Money"}
@@ -478,7 +724,6 @@ function TransferModal({ accounts, onClose, onTransfer, saving, error }) {
   );
 }
 
-// Delete account confirmation modal
 function DeleteAccountModal({ account, onClose, onConfirm, deleting, error }) {
   return (
     <div
@@ -548,7 +793,6 @@ function DeleteAccountModal({ account, onClose, onConfirm, deleting, error }) {
   );
 }
 
-// Main Accounts page
 export default function Accounts() {
   const [accounts, setAccounts] = useState([]);
   const [search, setSearch] = useState("");
@@ -569,7 +813,6 @@ export default function Accounts() {
   const [modalError, setModalError] = useState("");
   const [deleteError, setDeleteError] = useState("");
 
-  // Fetch accounts from backend
   async function fetchAccounts() {
     try {
       setLoading(true);
@@ -588,11 +831,9 @@ export default function Accounts() {
     fetchAccounts();
   }, []);
 
-  // Calculate account totals
-  const totalBalance = accounts.reduce(
-    (total, account) => total + Number(account.currentBalance || 0),
-    0,
-  );
+  const totalBalance = accounts
+    .filter((account) => account.type !== "creditCard")
+    .reduce((total, account) => total + Number(account.currentBalance || 0), 0);
 
   const bankBalance = accounts
     .filter((account) => account.type === "bank")
@@ -602,7 +843,15 @@ export default function Accounts() {
     .filter((account) => account.type === "cash")
     .reduce((total, account) => total + Number(account.currentBalance || 0), 0);
 
-  // Search and filter accounts
+  const totalCreditCardDebt = accounts
+    .filter((account) => account.type === "creditCard")
+    .reduce(
+      (total, account) =>
+        total +
+        Number(account.outstandingBalance ?? account.currentBalance ?? 0),
+      0,
+    );
+
   const filteredAccounts = useMemo(() => {
     return accounts.filter((account) => {
       const matchesFilter =
@@ -616,7 +865,6 @@ export default function Accounts() {
     });
   }, [accounts, activeFilter, search]);
 
-  // Add or update account through backend
   async function handleSaveAccount(accountData) {
     try {
       setSaving(true);
@@ -639,11 +887,8 @@ export default function Accounts() {
     }
   }
 
-  // Deactivate account through backend
   async function handleDeleteAccount() {
-    if (!deletingAccount) {
-      return;
-    }
+    if (!deletingAccount) return;
 
     try {
       setDeleting(true);
@@ -664,7 +909,6 @@ export default function Accounts() {
     }
   }
 
-  // Create a transfer transaction through backend
   async function handleTransfer(transferData) {
     try {
       setSaving(true);
@@ -711,7 +955,6 @@ export default function Accounts() {
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
       <ScrollReveal>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -724,6 +967,7 @@ export default function Accounts() {
 
           <div className="flex flex-col sm:flex-row gap-2">
             <button
+              type="button"
               onClick={() => {
                 setModalError("");
                 setShowTransferModal(true);
@@ -735,6 +979,7 @@ export default function Accounts() {
             </button>
 
             <button
+              type="button"
               onClick={openAddModal}
               className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary px-4 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition active:scale-95"
             >
@@ -745,19 +990,18 @@ export default function Accounts() {
         </div>
       </ScrollReveal>
 
-      {/* Loading state */}
       {loading && (
         <div className="text-center py-10 text-sm text-on-surface-variant">
           Loading accounts...
         </div>
       )}
 
-      {/* Error state */}
       {!loading && error && (
         <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 text-center">
           <p className="text-sm text-red-500">{error}</p>
 
           <button
+            type="button"
             onClick={fetchAccounts}
             className="mt-3 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm"
           >
@@ -768,13 +1012,12 @@ export default function Accounts() {
 
       {!loading && !error && (
         <>
-          {/* Account summary */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <ScrollReveal delay={100}>
               <SummaryCard
                 title="Total Balance"
-                amount={formatCurrency(totalBalance)}
-                description="Across all your accounts"
+                amount={totalBalance}
+                description="Cash and bank funds, excluding card debt"
                 icon={Wallet}
                 iconColor="bg-blue-100 text-blue-600"
               />
@@ -783,7 +1026,7 @@ export default function Accounts() {
             <ScrollReveal delay={200}>
               <SummaryCard
                 title="Bank Balance"
-                amount={formatCurrency(bankBalance)}
+                amount={bankBalance}
                 description="Money in bank accounts"
                 icon={Building2}
                 iconColor="bg-indigo-100 text-indigo-600"
@@ -793,15 +1036,24 @@ export default function Accounts() {
             <ScrollReveal delay={300}>
               <SummaryCard
                 title="Physical Cash"
-                amount={formatCurrency(cashBalance)}
+                amount={cashBalance}
                 description="Cash currently in hand"
                 icon={Banknote}
                 iconColor="bg-green-100 text-green-600"
               />
             </ScrollReveal>
+
+            <ScrollReveal delay={400}>
+              <SummaryCard
+                title="Credit Card Debt"
+                amount={totalCreditCardDebt}
+                description="Outstanding balance across your cards"
+                icon={CreditCard}
+                iconColor="bg-red-100 text-red-600"
+              />
+            </ScrollReveal>
           </section>
 
-          {/* Account list */}
           <ScrollReveal delay={100}>
             <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
@@ -815,7 +1067,6 @@ export default function Accounts() {
                   </p>
                 </div>
 
-                {/* Search */}
                 <div className="relative w-full lg:max-w-xs">
                   <Search
                     size={18}
@@ -832,11 +1083,11 @@ export default function Accounts() {
                 </div>
               </div>
 
-              {/* Filters */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5">
                 {["All", ...accountTypes.map((item) => item.value)].map(
                   (filter) => (
                     <button
+                      type="button"
                       key={filter}
                       onClick={() => setActiveFilter(filter)}
                       className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
@@ -851,7 +1102,6 @@ export default function Accounts() {
                 )}
               </div>
 
-              {/* Account cards */}
               {filteredAccounts.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   {filteredAccounts.map((account, index) => (
@@ -885,7 +1135,6 @@ export default function Accounts() {
             </section>
           </ScrollReveal>
 
-          {/* Account information */}
           <ScrollReveal delay={150}>
             <div className="flex items-start gap-3 p-4 rounded-xl border border-outline-variant bg-surface-container-low">
               <div className="w-9 h-9 shrink-0 rounded-lg bg-green-100 text-green-600 flex items-center justify-center">
@@ -899,8 +1148,9 @@ export default function Accounts() {
 
                 <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
                   Account balances are calculated from opening balances and
-                  recorded financial transactions. Transfers are recorded as
-                  transactions instead of changing balances only in the page.
+                  recorded financial transactions. Credit card purchases
+                  increase outstanding debt, while repayments are recorded as
+                  transfers from your regular accounts to your credit card.
                 </p>
               </div>
             </div>
@@ -908,7 +1158,6 @@ export default function Accounts() {
         </>
       )}
 
-      {/* Add / Edit modal */}
       {showAccountModal && (
         <AccountModal
           account={editingAccount}
@@ -922,7 +1171,6 @@ export default function Accounts() {
         />
       )}
 
-      {/* Transfer modal */}
       {showTransferModal && (
         <TransferModal
           accounts={accounts}
@@ -933,7 +1181,6 @@ export default function Accounts() {
         />
       )}
 
-      {/* Delete confirmation modal */}
       {showDeleteModal && deletingAccount && (
         <DeleteAccountModal
           account={deletingAccount}

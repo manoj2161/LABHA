@@ -1,74 +1,206 @@
 import Transaction from "../models/Transaction.js";
+import Settlement from "../models/Settlement.js";
+import Repayment from "../models/Repayment.js";
 
-// Calculate financial summary
-const getFinancialSummary = async (
+const getAccountBalances = async (
+  accounts,
   userId,
-  startDate = null,
-  endDate = null,
+  excludeTransactionId = null,
 ) => {
-  try {
-    const match = {
-      user: userId,
-      type: {
-        $in: ["income", "expense"],
+  const accountIds = accounts.map((account) => account._id);
+
+  const matchConditions = {
+    user: userId,
+    $or: [{ account: { $in: accountIds } }, { toAccount: { $in: accountIds } }],
+  };
+
+  if (excludeTransactionId) {
+    matchConditions._id = { $ne: excludeTransactionId };
+  }
+
+  // Get regular transaction totals
+  const results = await Transaction.aggregate([
+    {
+      $match: matchConditions,
+    },
+    {
+      $project: {
+        balances: [
+          {
+            account: "$account",
+            income: {
+              $cond: [{ $eq: ["$type", "income"] }, "$amount", 0],
+            },
+            expenses: {
+              $cond: [{ $eq: ["$type", "expense"] }, "$amount", 0],
+            },
+            transfersOut: {
+              $cond: [{ $eq: ["$type", "transfer"] }, "$amount", 0],
+            },
+            transfersIn: 0,
+          },
+          {
+            account: "$toAccount",
+            income: 0,
+            expenses: 0,
+            transfersOut: 0,
+            transfersIn: {
+              $cond: [{ $eq: ["$type", "transfer"] }, "$amount", 0],
+            },
+          },
+        ],
       },
-    };
+    },
+    { $unwind: "$balances" },
+    { $match: { "balances.account": { $in: accountIds } } },
+    {
+      $group: {
+        _id: "$balances.account",
+        totalIncome: { $sum: "$balances.income" },
+        totalExpenses: { $sum: "$balances.expenses" },
+        totalTransfersOut: { $sum: "$balances.transfersOut" },
+        totalTransfersIn: { $sum: "$balances.transfersIn" },
+      },
+    },
+  ]);
 
-    if (startDate || endDate) {
-      match.date = {};
+  const balanceMap = new Map();
 
-      if (startDate) {
-        match.date.$gte = new Date(startDate);
-      }
-
-      if (endDate) {
-        match.date.$lte = new Date(endDate);
-      }
+  results.forEach((result) => {
+    if (result._id) {
+      balanceMap.set(result._id.toString(), result);
     }
+  });
 
-    const result = await Transaction.aggregate([
-      {
-        $match: match,
-      },
-      {
-        $group: {
-          _id: "$type",
-          total: {
-            $sum: "$amount",
-          },
-          count: {
-            $sum: 1,
-          },
-        },
-      },
-    ]);
-
-    const summary = {
+  // Calculate account balances
+  const accountBalances = accounts.map((account) => {
+    const totals = balanceMap.get(account._id.toString()) || {
       totalIncome: 0,
       totalExpenses: 0,
-      netSavings: 0,
-      transactionCount: 0,
+      totalTransfersOut: 0,
+      totalTransfersIn: 0,
     };
 
-    result.forEach((item) => {
-      if (item._id === "income") {
-        summary.totalIncome = item.total;
-      }
+    const openingBalance = Number(account.openingBalance || 0);
 
-      if (item._id === "expense") {
-        summary.totalExpenses = item.total;
-      }
+    let currentBalance;
 
-      summary.transactionCount += item.count;
-    });
+    if (account.type === "creditCard") {
+      currentBalance =
+        openingBalance +
+        totals.totalExpenses +
+        totals.totalTransfersOut -
+        totals.totalIncome -
+        totals.totalTransfersIn;
+    } else {
+      currentBalance =
+        openingBalance +
+        totals.totalIncome -
+        totals.totalExpenses +
+        totals.totalTransfersIn -
+        totals.totalTransfersOut;
+    }
 
-    summary.netSavings = summary.totalIncome - summary.totalExpenses;
+    return {
+      ...account,
+      currentBalance,
+    };
+  });
 
-    return summary;
-  } catch (error) {
-    console.error("Financial summary calculation error:", error);
-    throw error;
+  // Get active settlements
+  const settlements = await Settlement.find({
+    user: userId,
+    isActive: true,
+    account: { $in: accountIds },
+  });
+
+  // Get repayments
+  const repayments = await Repayment.find({
+    user: userId,
+    account: { $in: accountIds },
+  });
+
+  const settlementBalanceMap = new Map();
+
+  accountIds.forEach((accountId) => {
+    settlementBalanceMap.set(accountId.toString(), 0);
+  });
+
+  // Apply settlement amounts
+  settlements.forEach((settlement) => {
+    if (!settlement.account) return;
+
+    const accountId = settlement.account.toString();
+
+    const amount =
+      settlement.type === "lent"
+        ? -Number(settlement.amount || 0)
+        : Number(settlement.amount || 0);
+
+    settlementBalanceMap.set(
+      accountId,
+      (settlementBalanceMap.get(accountId) || 0) + amount,
+    );
+  });
+
+  // Apply repayment amounts safely
+  for (const repayment of repayments) {
+    // Skip invalid repayment records
+    if (!repayment.settlement || !repayment.account) {
+      continue;
+    }
+
+    const settlementId = repayment.settlement.toString();
+
+    const settlement = settlements.find(
+      (item) => item._id.toString() === settlementId,
+    );
+
+    if (!settlement) {
+      continue;
+    }
+
+    const accountId = repayment.account.toString();
+
+    const amount =
+      settlement.type === "lent"
+        ? Number(repayment.amount || 0)
+        : -Number(repayment.amount || 0);
+
+    settlementBalanceMap.set(
+      accountId,
+      (settlementBalanceMap.get(accountId) || 0) + amount,
+    );
   }
+
+  // Apply settlement balances and calculate credit card details
+  return accountBalances.map((account) => {
+    const settlementAdjustment =
+      settlementBalanceMap.get(account._id.toString()) || 0;
+
+    const currentBalance = account.currentBalance + settlementAdjustment;
+
+    if (account.type === "creditCard") {
+      const outstandingBalance = Math.max(0, currentBalance);
+
+      const availableCredit =
+        account.creditLimit == null
+          ? null
+          : Math.max(0, Number(account.creditLimit) - outstandingBalance);
+
+      return {
+        ...account,
+        currentBalance,
+        outstandingBalance,
+        availableCredit,
+      };
+    }
+
+    return {
+      ...account,
+      currentBalance,
+    };
+  });
 };
 
-export default getFinancialSummary;
+export default getAccountBalances;

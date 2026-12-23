@@ -9,6 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
+  CreditCard,
 } from "lucide-react";
 
 import api from "../../api/axios";
@@ -131,7 +132,7 @@ function CashFlowChart({ data }) {
           </h2>
 
           <p className="text-xs text-on-surface-variant mt-1">
-            Monthly cash flow overview
+            Monthly income and spending overview. Transfers are excluded.
           </p>
         </div>
 
@@ -256,8 +257,6 @@ export default function Reports() {
   const [categoryFilter, setCategoryFilter] = useState("All");
 
   const [transactions, setTransactions] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [monthlyReport, setMonthlyReport] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -276,7 +275,6 @@ export default function Reports() {
 
     if (period === "Last Month") {
       const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-
       const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
 
       const format = (date) => {
@@ -315,7 +313,7 @@ export default function Reports() {
     };
   }, [period, startDate, endDate]);
 
-  // Fetch report data from backend
+  // Fetch report data
   async function fetchReports() {
     try {
       setLoading(true);
@@ -323,26 +321,14 @@ export default function Reports() {
 
       const year = Number(dateRange.end.slice(0, 4));
 
-      const params = {
-        startDate: dateRange.start,
-        endDate: dateRange.end,
-      };
-
-      const [
-        transactionsResponse,
-        summaryResponse,
-        categoriesResponse,
-        monthlyResponse,
-      ] = await Promise.all([
+      const [transactionsResponse, monthlyResponse] = await Promise.all([
         api.get("/transactions"),
-        api.get("/reports/summary", { params }),
-        api.get("/reports/categories", { params }),
-        api.get("/reports/monthly", { params: { year } }),
+        api.get("/reports/monthly", {
+          params: { year },
+        }),
       ]);
 
       setTransactions(transactionsResponse.data.transactions || []);
-      setSummary(summaryResponse.data.summary || null);
-      setCategoryBreakdown(categoriesResponse.data.breakdown || []);
       setMonthlyReport(monthlyResponse.data.report || []);
     } catch (err) {
       console.error("Reports fetch error:", err);
@@ -360,7 +346,8 @@ export default function Reports() {
     fetchReports();
   }, [dateRange.start, dateRange.end]);
 
-  // Apply date and category filters
+  // Apply date filter and include only income and expenses.
+  // Transfers are excluded because they move money between accounts.
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
       const transactionDate = transaction.date?.slice(0, 10);
@@ -368,16 +355,14 @@ export default function Reports() {
       const matchesDate =
         transactionDate >= dateRange.start && transactionDate <= dateRange.end;
 
+      const matchesType = ["income", "expense"].includes(transaction.type);
+
       const categoryName = transaction.category?.name || "";
 
       const matchesCategory =
         categoryFilter === "All" || categoryName === categoryFilter;
 
-      return (
-        matchesDate &&
-        matchesCategory &&
-        ["income", "expense"].includes(transaction.type)
-      );
+      return matchesDate && matchesType && matchesCategory;
     });
   }, [transactions, dateRange, categoryFilter]);
 
@@ -389,26 +374,16 @@ export default function Reports() {
     (item) => item.type === "expense",
   );
 
-  const calculatedIncome = incomeTransactions.reduce(
-    (total, item) => total + item.amount,
+  // Use the same transaction dataset for all summary calculations.
+  const totalIncome = incomeTransactions.reduce(
+    (total, item) => total + Number(item.amount || 0),
     0,
   );
 
-  const calculatedExpenses = expenseTransactions.reduce(
-    (total, item) => total + item.amount,
+  const totalExpenses = expenseTransactions.reduce(
+    (total, item) => total + Number(item.amount || 0),
     0,
   );
-
-  // Use backend summary when no category filter is selected.
-  const totalIncome =
-    categoryFilter === "All" && summary
-      ? summary.totalIncome
-      : calculatedIncome;
-
-  const totalExpenses =
-    categoryFilter === "All" && summary
-      ? summary.totalExpenses
-      : calculatedExpenses;
 
   const netSavings = totalIncome - totalExpenses;
 
@@ -429,16 +404,11 @@ export default function Reports() {
   const categoryTotals = useMemo(() => {
     const totals = {};
 
-    if (categoryFilter === "All") {
-      categoryBreakdown.forEach((item) => {
-        totals[item.categoryName] = item.total;
-      });
-    } else {
-      expenseTransactions.forEach((item) => {
-        const name = item.category?.name || "Uncategorized";
-        totals[name] = (totals[name] || 0) + item.amount;
-      });
-    }
+    expenseTransactions.forEach((item) => {
+      const name = item.category?.name || "Uncategorized";
+
+      totals[name] = (totals[name] || 0) + Number(item.amount || 0);
+    });
 
     return Object.entries(totals)
       .map(([category, amount]) => ({
@@ -447,7 +417,7 @@ export default function Reports() {
         percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
       }))
       .sort((a, b) => b.amount - a.amount);
-  }, [categoryBreakdown, expenseTransactions, categoryFilter, totalExpenses]);
+  }, [expenseTransactions, totalExpenses]);
 
   // Account breakdown
   const accountTotals = useMemo(() => {
@@ -456,7 +426,13 @@ export default function Reports() {
     expenseTransactions.forEach((item) => {
       const accountName = item.account?.name || "Unknown account";
 
-      totals[accountName] = (totals[accountName] || 0) + item.amount;
+      const accountType =
+        item.account?.type === "creditCard" ? " (Credit Card)" : "";
+
+      const displayName = `${accountName}${accountType}`;
+
+      totals[displayName] =
+        (totals[displayName] || 0) + Number(item.amount || 0);
     });
 
     return Object.entries(totals)
@@ -476,7 +452,7 @@ export default function Reports() {
       const date = item.date?.slice(0, 10);
 
       if (date) {
-        totals[date] = (totals[date] || 0) + item.amount;
+        totals[date] = (totals[date] || 0) + Number(item.amount || 0);
       }
     });
 
@@ -501,7 +477,7 @@ export default function Reports() {
       const subcategory = item.subcategory?.name || "Other";
       const key = `${category} - ${subcategory}`;
 
-      totals[key] = (totals[key] || 0) + item.amount;
+      totals[key] = (totals[key] || 0) + Number(item.amount || 0);
     });
 
     return Object.entries(totals)
@@ -538,8 +514,8 @@ export default function Reports() {
 
       return {
         month,
-        income: income?.total || 0,
-        expense: expense?.total || 0,
+        income: Number(income?.total || 0),
+        expense: Number(expense?.total || 0),
       };
     });
   }, [monthlyReport]);
@@ -566,7 +542,9 @@ export default function Reports() {
       "Type",
       "Category",
       "Subcategory",
-      "Account",
+      "Source Account",
+      "Destination Account",
+      "Account Type",
       "Amount",
     ];
 
@@ -577,12 +555,16 @@ export default function Reports() {
       item.category?.name || "",
       item.subcategory?.name || "",
       item.account?.name || "",
+      item.toAccount?.name || "",
+      item.account?.type || "",
       item.amount,
     ]);
 
     const csvContent = [headers, ...rows]
       .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
+        row
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(","),
       )
       .join("\n");
 
@@ -748,7 +730,7 @@ export default function Reports() {
           <SummaryCard
             title="Total Expenses"
             amount={totalExpenses}
-            description="Money spent in this period"
+            description="Includes credit card purchases, excludes repayments"
             icon={TrendingDown}
             color="bg-orange-100 text-orange-600"
           />
@@ -758,7 +740,7 @@ export default function Reports() {
           <SummaryCard
             title="Net Savings"
             amount={netSavings}
-            description="Income minus expenses"
+            description="Income minus recorded expenses"
             icon={Wallet}
             color="bg-blue-100 text-blue-600"
           />
@@ -909,7 +891,7 @@ export default function Reports() {
               </h2>
 
               <p className="text-xs text-on-surface-variant mt-1">
-                Spending by payment account
+                Spending by payment account, including credit cards
               </p>
             </div>
 
@@ -992,7 +974,7 @@ export default function Reports() {
               </h2>
 
               <p className="text-xs text-on-surface-variant mt-1">
-                {filteredTransactions.length} transactions included
+                {filteredTransactions.length} income and expense transactions
               </p>
             </div>
 
@@ -1001,7 +983,7 @@ export default function Reports() {
 
           {filteredTransactions.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left">
+              <table className="w-full min-w-[650px] text-left">
                 <thead>
                   <tr className="border-b border-outline-variant text-xs text-on-surface-variant">
                     <th className="py-3 pr-4 font-medium">Transaction</th>
@@ -1015,6 +997,7 @@ export default function Reports() {
                 <tbody>
                   {filteredTransactions.map((item) => {
                     const isIncome = item.type === "income";
+                    const isCreditCard = item.account?.type === "creditCard";
 
                     return (
                       <tr
@@ -1027,6 +1010,11 @@ export default function Reports() {
                               <ArrowDownRight
                                 size={16}
                                 className="text-green-600"
+                              />
+                            ) : isCreditCard ? (
+                              <CreditCard
+                                size={16}
+                                className="text-purple-600"
                               />
                             ) : (
                               <ArrowUpRight
@@ -1050,7 +1038,15 @@ export default function Reports() {
                         </td>
 
                         <td className="py-4 pr-4 text-sm text-on-surface-variant">
-                          {item.account?.name || "-"}
+                          <div className="flex items-center gap-2">
+                            {item.account?.name || "-"}
+
+                            {isCreditCard && (
+                              <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700">
+                                Card
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td

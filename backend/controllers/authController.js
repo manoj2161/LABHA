@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
+import createDefaultCategories from "../utils/defaultCategories.js";
 
 export const registerUser = async (req, res) => {
   try {
@@ -34,7 +35,10 @@ export const registerUser = async (req, res) => {
       password,
     });
 
-    // Return user without password
+    // Sync default categories and subcategories
+    await createDefaultCategories(user._id);
+
+    // Send response without password
     return res.status(201).json({
       success: true,
       message: "Account created successfully",
@@ -88,12 +92,10 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    // Check JWT secret
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is not configured");
-    }
+    // Sync default categories for existing users
+    await createDefaultCategories(user._id);
 
-    // Generate JWT
+    // Generate JWT token
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: "7d",
     });
@@ -109,7 +111,7 @@ export const loginUser = async (req, res) => {
       path: "/",
     });
 
-    // Login response
+    // Send successful login response
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -146,21 +148,12 @@ export const logoutUser = (req, res) => {
 };
 
 export const getCurrentUser = async (req, res) => {
-  try {
-    return res.status(200).json({
-      success: true,
-      user: {
-        id: req.user._id,
-        name: req.user.name,
-        email: req.user.email,
-      },
-    });
-  } catch (error) {
-    console.error("Get current user error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch current user",
-    });
-  }
+  return res.status(200).json({
+    success: true,
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+    },
+  });
 };
