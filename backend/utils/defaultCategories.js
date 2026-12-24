@@ -147,7 +147,7 @@ const defaultCategories = {
   ],
 };
 
-// Sync default categories for a user
+// Sync missing default categories for a user
 const createDefaultCategories = async (userId) => {
   const user = await User.findById(userId);
 
@@ -155,10 +155,8 @@ const createDefaultCategories = async (userId) => {
     throw new Error("User not found while syncing default categories");
   }
 
-  // Already synced with the current version
-  if (user.defaultCategoriesVersion >= DEFAULT_CATEGORIES_VERSION) {
-    return false;
-  }
+  // Always check for missing categories, even if the user
+  // already has the current version saved.
 
   for (const [type, categories] of Object.entries(defaultCategories)) {
     for (const categoryData of categories) {
@@ -200,7 +198,7 @@ const createDefaultCategories = async (userId) => {
     }
   }
 
-  // Update version only after successful syncing
+  // Update version after successful syncing
   user.defaultCategoriesVersion = DEFAULT_CATEGORIES_VERSION;
   await user.save();
 
